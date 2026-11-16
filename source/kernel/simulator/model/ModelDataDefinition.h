@@ -211,6 +211,9 @@ public: // public static methods
 	 * \param modeldatum Instance to serialize.
 	 */
 	static void SaveInstance(PersistenceRecord* fields, ModelDataDefinition* modeldatum);
+	// Checked variants for persistence callers that must reject partial records.
+	static bool SaveInstanceChecked(PersistenceRecord* fields, ModelDataDefinition* modeldatum);
+	virtual bool resolveReferences(std::string& errorMessage) { return true; }
 	/*!
 	 * \brief Validates a data definition instance.
 	 * \details This helper invokes the instance _check() method to validate the

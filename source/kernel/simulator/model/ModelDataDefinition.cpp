@@ -452,12 +452,18 @@ ModelDataDefinition* ModelDataDefinition::NewInstance(Model* model, std::string 
 }
 
 void ModelDataDefinition::SaveInstance(PersistenceRecord* fields, ModelDataDefinition* modeldatum) {
+	SaveInstanceChecked(fields, modeldatum);
+}
+
+bool ModelDataDefinition::SaveInstanceChecked(PersistenceRecord* fields, ModelDataDefinition* modeldatum) {
 	try {
 		modeldatum->_saveInstance(fields, modeldatum->_getSaveDefaultsOption());
+		return true;
 	}
 	catch (const std::exception& e) {
 		modeldatum->traceError("Error saving modeldatum " + modeldatum->show(), e);
 	}
+	return false;
 }
 
 bool ModelDataDefinition::Check(ModelDataDefinition* modeldatum, std::string& errorMessage) {

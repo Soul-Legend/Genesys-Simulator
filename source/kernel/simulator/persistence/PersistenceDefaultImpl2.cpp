@@ -88,7 +88,11 @@ bool PersistenceDefaultImpl2::save(std::string filename) {
 			_model->getTracer()->trace(TraceManager::Level::L9_mostDetailed, "Writing " + type + " \"" + data->getName() + "\"");
 			fields->clear();
 			const auto errorsBefore = _model->getTracer()->errorMessages()->size();
-			data->SaveInstance(fields.get(), data);
+			if (!ModelDataDefinition::SaveInstanceChecked(fields.get(), data)) {
+				_model->getTracer()->traceError("SERIALIZER_RECORD_SAVE_REPORTED_ERROR category=ModelDataDefinition stage=SaveInstance id="
+					+ std::to_string(data->getId()) + " typename=" + data->getClassname());
+				Util::DecIndent(); Util::DecIndent(); return false;
+			}
 			if (_model->getTracer()->errorMessages()->size() > errorsBefore) {
 				_model->getTracer()->traceError("SERIALIZER_RECORD_SAVE_REPORTED_ERROR category=ModelDataDefinition stage=SaveInstance id="
 					+ std::to_string(data->getId()) + " typename=" + data->getClassname());
@@ -110,7 +114,11 @@ bool PersistenceDefaultImpl2::save(std::string filename) {
 	for (ModelComponent* component : *_model->getComponentManager()) {
 		fields->clear();
 		const auto errorsBefore = _model->getTracer()->errorMessages()->size();
-		component->SaveInstance(fields.get(), component);
+		if (!ModelDataDefinition::SaveInstanceChecked(fields.get(), component)) {
+			_model->getTracer()->traceError("SERIALIZER_RECORD_SAVE_REPORTED_ERROR category=ModelComponent stage=SaveInstance id="
+				+ std::to_string(component->getId()) + " typename=" + component->getClassname());
+			Util::DecIndent(); Util::DecIndent(); return false;
+		}
 		if (_model->getTracer()->errorMessages()->size() > errorsBefore) {
 			_model->getTracer()->traceError("SERIALIZER_RECORD_SAVE_REPORTED_ERROR category=ModelComponent stage=SaveInstance id="
 				+ std::to_string(component->getId()) + " typename=" + component->getClassname());
@@ -289,6 +297,18 @@ bool PersistenceDefaultImpl2::load(std::string filename) {
 	Util::IncIndent();
 
 	// after all components have been loaded, connect them at the toplevel
+	// Resolve cross-record references only after every concrete type exists.
+	// This also validates an isolated Model::load before replacing the open model.
+	if (ok) {
+		for (const auto& type : _model->getDataManager()->getDataDefinitionClassnames()) {
+			for (auto* data : *_model->getDataManager()->getDataDefinitionList(type)->list()) {
+				std::string error;
+				if (!data->resolveReferences(error)) {
+					_model->getTracer()->traceError(error); ok = false;
+				}
+			}
+		}
+	}
 	if (ok) {
 		ModelComponentManager* cm = _model->getComponentManager();
 		_model->getTracer()->trace("Connecting loaded components");
