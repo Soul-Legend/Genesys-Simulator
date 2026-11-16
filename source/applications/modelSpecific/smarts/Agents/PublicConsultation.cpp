@@ -7,9 +7,18 @@
 #include "plugins/data/Agents/AgentNetwork.h"
 #include "plugins/data/Agents/PublicConsultationBehavior.h"
 
+void registerPublicConsultationPlugins(Simulator &simulator) {
+    for (const auto *name :
+         {"defaultnetwork.so", "graphnetwork.so", "directedgraphnetwork.so", "graphnode.so",
+          "graphedge.so", "agentworldmodel.so", "agentnode.so", "agentchannel.so",
+          "agentenvironment.so", "agentnetwork.so", "noopagentbehavior.so",
+          "publicconsultationbehavior.so", "create.so", "ModalModel.so", "dispose.so"}) {
+        if (!simulator.getPluginManager()->insert(name))
+            throw std::runtime_error(std::string("Cannot register example plugin: ") + name);
+    }
+}
 AgentNetwork *buildPublicConsultation(Model *model) {
-    std::unique_ptr<List<Plugin *>> registered(
-        model->getParentSimulator()->getPluginManager()->autoInsertPlugins());
+    registerPublicConsultationPlugins(*model->getParentSimulator());
     using namespace agents;
     auto *network = new AgentNetwork(model, "Consultation");
     auto *env = new AgentEnvironment(model, "Consultation.Environment");

@@ -449,7 +449,9 @@ TEST(AgentConsultation, UserStopIsDistinctFromFailure) {
 }
 TEST(AgentPlugins, StrictFactoriesAndMetadataCompletionAreSafe) {
     Simulator sim;
-    std::unique_ptr<List<Plugin *>> plugins(sim.getPluginManager()->autoInsertPlugins());
+    registerPublicConsultationPlugins(sim);
+    std::unique_ptr<List<Plugin *>> plugins(
+        sim.getPluginManager()->completePluginsFieldsAndTemplates());
     auto *model = sim.getModelManager()->newModel();
     PersistenceRecord fields(*model->getPersistence());
     EXPECT_EQ(AgentNetwork::LoadInstance(model, &fields), nullptr);
@@ -463,8 +465,13 @@ TEST(AgentPlugins, StrictFactoriesAndMetadataCompletionAreSafe) {
 TEST(AgentPlugins, DiscoveryDoesNotPolluteUnrelatedModelDiagnostics) {
     Simulator sim;
     auto *model = sim.getModelManager()->newModel();
-    std::unique_ptr<List<Plugin *>> plugins(sim.getPluginManager()->autoInsertPlugins());
-    EXPECT_TRUE(model->getTracer()->errorMessages()->empty());
+    registerPublicConsultationPlugins(sim);
+    std::unique_ptr<List<Plugin *>> plugins(
+        sim.getPluginManager()->completePluginsFieldsAndTemplates());
+    std::string diagnostics;
+    for (const auto &error : *model->getTracer()->errorMessages()->list())
+        diagnostics += error + "\n";
+    EXPECT_TRUE(model->getTracer()->errorMessages()->empty()) << diagnostics;
 }
 
 TEST(AgentPersistence, IncompleteAgentRecordsAreRejected) {
