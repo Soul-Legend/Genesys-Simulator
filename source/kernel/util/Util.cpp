@@ -303,7 +303,7 @@ std::string Util::Map2str(std::map<std::string, double>* mapss) {
 }
 
 char Util::DirSeparator() {
-#ifdef __linux__
+#if defined(__linux__) || defined(__CYGWIN__)
     return '/';
 #elif _WIN32
     return '\\';
@@ -343,7 +343,7 @@ std::string Util::PathFromFullFilename(const std::string& s) {
 
 std::string Util::RunningPath() {
     char result[PATH_MAX];
-#ifdef __linux__
+#if defined(__linux__) || defined(__CYGWIN__)
     ssize_t count = readlink("/proc/self/exe", result, PATH_MAX);
 #elif _WIN32
     // @ToDo: (pequena alteração): Get runningPath For windows
