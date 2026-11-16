@@ -103,9 +103,26 @@ MSYS2 does not provide AddressSanitizer. CMake probes support before enabling th
 existing lifetime test's sanitizer flags; the functional test still runs without
 them. This is not an equivalent sanitizer validation host.
 
+For Linux memory and undefined-behavior checks, configure a separate build. The
+flags below instrument the core libraries as well as the test executables:
+
+```sh
+cmake -S . -B build/dsm3-sanitized -G Ninja -DCMAKE_BUILD_TYPE=Debug \
+  -DGENESYS_BUILD_TESTS=ON -DGENESYS_BUILD_TERMINAL_APPLICATION=OFF \
+  -DGENESYS_BUILD_GUI_APPLICATION=OFF -DGENESYS_ENABLE_PYTHON_INTEGRATION=OFF \
+  '-DCMAKE_CXX_FLAGS=-fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=all' \
+  '-DCMAKE_EXE_LINKER_FLAGS=-fsanitize=address,undefined'
+cmake --build build/dsm3-sanitized --target genesys_test_agents genesys_public_consultation -j 4
+ASAN_OPTIONS=detect_leaks=1:halt_on_error=1 \
+UBSAN_OPTIONS=halt_on_error=1:print_stacktrace=1 LSAN_OPTIONS=exitcode=23 \
+  ctest --test-dir build/dsm3-sanitized -L abm --output-on-failure
+```
+
 The example builder is `smarts/Agents/PublicConsultation.cpp`. O invites A and B;
 the voters contribute +1 and -1 and reply exactly once. All three use the same
 stateless `PublicConsultationBehavior` with role/vote in separate private worlds.
+`registerPublicConsultationPlugins` registers only the plugins used by the example;
+it does not require R, Octave or other optional plugin runtimes.
 
 | Published round | Votes | Pending messages | Result |
 | --- | --- | --- | --- |
