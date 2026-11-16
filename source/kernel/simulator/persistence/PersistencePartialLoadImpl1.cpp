@@ -77,6 +77,7 @@ bool PersistencePartialLoadImpl1::load(std::string filename) {
 	unsigned int loadedCoreEntries = 0;
 	unsigned int expectedPayloadEntries = 0;
 	bool requiredConnectionFailure = false;
+	bool requiresCompleteLoad = false;
 	std::vector<std::unique_ptr<PersistenceRecord>> componentFields;
 	std::vector<DeferredLoadItem> deferredDataDefinitions;
 	std::vector<DeferredLoadItem> deferredComponents;
@@ -135,6 +136,7 @@ bool PersistencePartialLoadImpl1::load(std::string filename) {
 				return 0;
 			}
 
+			requiresCompleteLoad |= item.plugin->getPluginInfo()->requiresCompleteLoad();
 			if (item.plugin->getPluginInfo()->isComponent()) {
 				ModelComponent* existingComponent = _model->getComponentManager()->find(item.name);
 				if (existingComponent != nullptr
@@ -234,6 +236,15 @@ bool PersistencePartialLoadImpl1::load(std::string filename) {
 
 	loadDeferredItemsWithRetry(deferredDataDefinitions, nullptr, &loadedDataDefinitions, "data definitions");
 	loadDeferredItemsWithRetry(deferredComponents, &componentFields, &loadedComponents, "components");
+	for (const auto& type : _model->getDataManager()->getDataDefinitionClassnames()) {
+		for (auto* data : *_model->getDataManager()->getDataDefinitionList(type)->list()) {
+			std::string error;
+			if (!data->resolveReferences(error)) {
+				_model->getTracer()->traceError(error);
+				requiredConnectionFailure = true;
+			}
+		}
+	}
 
 	ModelComponentManager* cm = _model->getComponentManager();
 	_model->getTracer()->trace("Connecting loaded components");
@@ -298,7 +309,16 @@ bool PersistencePartialLoadImpl1::load(std::string filename) {
 	}
 
 	const bool loadedAnyPayload = (loadedDataDefinitions + loadedComponents) > 0;
-	if (requiredConnectionFailure) {
+	if (requiresCompleteLoad) {
+		for (auto* component : *_model->getComponentManager()) {
+			std::string error;
+			if (!ModelDataDefinition::Check(component, error)) {
+				_model->getTracer()->traceError(error);
+				requiredConnectionFailure = true;
+			}
+		}
+	}
+	if (requiredConnectionFailure || (requiresCompleteLoad && recoverableErrors > 0)) {
 		_model->getTracer()->traceError(
 			"Model load failed: one or more required component connections could not be restored");
 		Util::DecIndent();

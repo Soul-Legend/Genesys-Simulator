@@ -61,6 +61,12 @@ private:
 
 class PluginInformation {
 public:
+    // Integrity-sensitive plugins cannot participate in a partially recovered model.
+    void setRequiresCompleteLoad(bool value) { _requiresCompleteLoad=value; }
+    bool requiresCompleteLoad() const { return _requiresCompleteLoad; }
+private:
+    bool _requiresCompleteLoad=false;
+public:
 	PluginInformation(std::string pluginTypename, StaticLoaderComponentInstance componentloader, StaticConstructorDataDefinitionInstance elementConstructor);
 	PluginInformation(std::string pluginTypename, StaticLoaderDataDefinitionInstance elementloader, StaticConstructorDataDefinitionInstance elementConstructor);
 	// Release owned metadata containers allocated alongside plugin-information objects.
