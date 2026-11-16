@@ -129,11 +129,15 @@ List<Plugin*>* Simulator::_completePluginsFieldsAndTemplate() {
 		try {
 			plugin = _pluginManager->getAtRank(i);
 			info = plugin->getPluginInfo();
+			// Integrity-sensitive factories require a real, versioned configuration.
+			// Empty-record probing must not emit load errors into unrelated models.
+			if (info->requiresCompleteLoad()) continue;
 			if (info->getFields()->size() == 0) {
 				fields->clear();
 				try {
 					if (info->isComponent()) {
 						comp = dynamic_cast<ModelComponent*> (plugin->loadNew(tempModel.get(), fields.get()));
+						if (comp == nullptr) continue;
 						comp->setName("name");
 						while (comp->getConnectionManager()->size() < info->getMinimumOutputs()) {
 							comp->getConnectionManager()->insert(comp);
@@ -142,6 +146,7 @@ List<Plugin*>* Simulator::_completePluginsFieldsAndTemplate() {
 						comp->SaveInstance(fields.get(), comp);
 					} else {
 						datum = plugin->loadNew(tempModel.get(), fields.get());
+						if (datum == nullptr) continue;
 						datum->setName("name");
 						fields->clear();
 						datum->SaveInstance(fields.get(), datum);
