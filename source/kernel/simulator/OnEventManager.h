@@ -195,6 +195,9 @@ public: // event listeners (handlers)
 	void addOnReplicationStartHandler(simulationEventHandler EventHandler);
 	void addOnReplicationStepHandler(simulationEventHandler EventHandler);
 	void addOnReplicationEndHandler(simulationEventHandler EventHandler);
+	// Value callbacks may capture weak ownership for observers with shorter lives.
+	void observeReplicationEnd(simulationEventHandlerMethod handler) { _onReplicationEndHandlerMethods->insert(std::move(handler)); }
+	void observeSimulationEnd(simulationEventHandlerMethod handler) { _onSimulationEndHandlerMethods->insert(std::move(handler)); }
 	void addOnProcessEventHandler(simulationEventHandler EventHandler);
 	void addOnAfterProcessEventHandler(simulationEventHandler EventHandler);
 	void addOnEntityCreateHandler(simulationEventHandler EventHandler);
