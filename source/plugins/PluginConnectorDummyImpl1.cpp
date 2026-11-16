@@ -112,6 +112,7 @@
 #include "plugins/data/Agents/AgentNode.h"
 #include "plugins/data/Agents/AgentChannel.h"
 #include "plugins/data/Agents/AgentEnvironment.h"
+#include "plugins/data/Agents/AgentNetwork.h"
 #include "plugins/data/ModalModel/DefaultNetwork.h"
 #include "plugins/data/ModalModel/EFSMNetwork.h"
 #include "plugins/data/ModalModel/GraphNode.h"
@@ -210,6 +211,7 @@ List<std::string>* PluginConnectorDummyImpl1::find() {
     filenames->insert("agentnode.so");
     filenames->insert("agentchannel.so");
     filenames->insert("agentenvironment.so");
+    filenames->insert("agentnetwork.so");
     filenames->insert("defaultnetwork.so");
     filenames->insert("efsmnetwork.so");
     filenames->insert("graphnode.so");
@@ -407,6 +409,8 @@ Plugin* PluginConnectorDummyImpl1::connect(const std::string dynamicLibraryFilen
         GetInfo = &AgentChannel::GetPluginInformation;
     else if (fn == "agentenvironment.so")
         GetInfo = &AgentEnvironment::GetPluginInformation;
+    else if (fn == "agentnetwork.so")
+        GetInfo = &AgentNetwork::GetPluginInformation;
     else if (fn == "defaultnetwork.so")
         GetInfo = &DefaultNetwork::GetPluginInformation;
     else if (fn == "efsmnetwork.so")
