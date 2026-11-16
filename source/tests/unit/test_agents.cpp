@@ -479,3 +479,18 @@ TEST(AgentPersistence, IncompleteAgentRecordsAreRejected) {
     fields.saveField("agentVersion", std::string("1trailing"));
     EXPECT_EQ(NoOpAgentBehavior::LoadInstance(model, &fields), nullptr);
 }
+
+TEST(AgentPersistence, UnregisteredBehaviorCannotProducePartialSuccessfulSave) {
+    Simulator sim;
+    auto *model = sim.getModelManager()->newModel();
+    auto *n = buildPublicConsultation(model);
+    auto path = temp("_unregistered.gen");
+    ASSERT_TRUE(model->save(path));
+    auto previous = read(path);
+    auto *behavior =
+        new Policy(model, [](const Observation &) -> Result<Decision> { return Decision{}; });
+    static_cast<AgentNode *>(n->getNodes().front())->setBehavior(behavior);
+    EXPECT_FALSE(model->save(path));
+    EXPECT_EQ(read(path), previous);
+    unlink(path.c_str());
+}

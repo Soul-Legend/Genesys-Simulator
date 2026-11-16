@@ -1,5 +1,6 @@
 #include "AgentNetwork.h"
 #include "AgentPersistence.h"
+#include "kernel/simulator/Simulator.h"
 #include "kernel/simulator/model/Model.h"
 #include <sstream>
 AGENT_PLUGIN(AgentNetwork, DirectedGraphNetwork)
@@ -270,6 +271,22 @@ void AgentNetwork::_saveInstance(PersistenceRecord *f, bool d) {
     std::string e;
     if (!resolveReferences(e))
         throw std::invalid_argument(e);
+    // GenSerializer permits unknown plugin types in ordinary partial saves.
+    // An agent experiment must not silently lose a behavior or a referenced type.
+    auto registered = [&](ModelDataDefinition *data) {
+        if (!_parentModel->getParentSimulator()->getPluginManager()->find(data->getClassname()))
+            throw std::invalid_argument("Unregistered agent factory: " + data->getClassname());
+    };
+    registered(this);
+    registered(environment);
+    for (auto *node : getNodes()) {
+        auto *agent = static_cast<AgentNode *>(node);
+        registered(agent);
+        registered(agent->getBehavior());
+        registered(agent->getWorldModel());
+    }
+    for (auto *channel : getEdges())
+        registered(channel);
     DefaultNetwork::_saveInstance(f, d);
     f->saveField("agentVersion", 1u);
     f->saveField("environment", environment->getName());

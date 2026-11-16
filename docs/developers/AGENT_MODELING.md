@@ -71,6 +71,8 @@ complete loading: skipped/invalid records or unresolved references reject the
 load, preserving the already open model. Other plugins retain the existing partial
 recovery policy. Checked serialization rejects a failed record before replacing
 the existing destination file.
+An agent network also rejects saving an unregistered referenced factory, so the
+ordinary partial-save policy cannot silently omit a custom behavior.
 
 Pre-publication failures preserve worlds, environment and queues, mark `FAILED`,
 expose response `ABM.valid=0` and request simulation stop. The all-absent result
