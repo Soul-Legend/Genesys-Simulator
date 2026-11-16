@@ -1,0 +1,29 @@
+# Genesys Simulation Model
+# Simulator, Model and Simulation infos
+0   Simulator  "GenESyS - GENeric and Expansible SYstem Simulator" versionNumber=261112 
+0   ModelInfo  "Model 1" version="1.0" projectTitle="" description="" analystName="" 
+0   ModelSimulation "" traceLevel=9 showReportsAfterSimulation=0 showReportsAfterReplicaton=0 replicationLength=5.000000 
+
+# Model Data Definitions
+156 AgentNetwork "Consultation" environment="Consultation.Environment" agent2="Consultation.Agent.B" agent1="Consultation.Agent.A" agentVersion=1 agent0="Consultation.Agent.O" channel2="Consultation.Channel.BO" channel0="Consultation.Channel.AO" worldBytes="16384" payloadBytes="4096" agents=3 pendingBytes="4194304" channel1="Consultation.Channel.OA" channels=4 outputPort[0]="completed" inputPort[0]="tick" channel3="Consultation.Channel.OB" inputPorts=1 outputPorts=1 messagesPerRound="1024" 
+157 AgentEnvironment "Consultation.Environment" property2.max="" property1.min="" property1.max="" property3.policy=1 property2.key="result" property3.max="2" property0.type=0 property2.type=3 property2.value="pending" property2.policy=2 property2.min="" property3.key="votes" property1.value="0" property0.min="-2" property3.min="0" propertyCount=4 agentVersion=1 property0.key="balance" property3.type=0 property0.policy=1 property0.value="0" property0.max="2" property3.value="0" property1.policy=2 property1.key="open" property1.type=2 
+158 PublicConsultationBehavior "Consultation.Rules" agentVersion=1 
+159 AgentWorldModel "Consultation.World.O" property2.type=0 property2.max="" property4.key="voted" property1.max="" property1.min="" property1.type=3 property4.value="0" property3.key="vote" property2.value="0" property2.min="" property2.policy=2 property4.policy=2 agentVersion=1 property3.min="" propertyCount=5 property4.min="" property3.value="-1" property1.policy=2 property1.key="role" property4.type=2 property2.key="sent" property0.type=0 property3.max="" property0.key="responses" property0.value="0" property0.max="" property4.max="" property0.policy=2 property3.type=0 property1.value="organizer" property3.policy=2 property0.min="" 
+160 AgentNode  "Consultation.Agent.O" worldName="Consultation.World.O" behaviorType="PublicConsultationBehavior" behaviorName="Consultation.Rules" agentKey="O" agentVersion=1 modelLevel=156 
+161 AgentWorldModel "Consultation.World.A" property0.key="responses" property3.max="" property0.type=0 property0.value="0" property0.max="" property1.type=3 property0.min="" property3.policy=2 property1.value="voter" property1.min="" property1.max="" propertyCount=5 property4.min="" property4.value="0" property2.min="" property4.max="" property0.policy=2 property3.min="" property4.key="voted" property2.max="" property2.type=0 property1.key="role" property1.policy=2 property3.value="1" property3.type=0 property4.policy=2 property2.policy=2 property4.type=2 property2.key="sent" agentVersion=1 property3.key="vote" property2.value="0" 
+162 AgentNode  "Consultation.Agent.A" worldName="Consultation.World.A" behaviorType="PublicConsultationBehavior" behaviorName="Consultation.Rules" agentKey="A" agentVersion=1 modelLevel=156 
+163 AgentWorldModel "Consultation.World.B" property0.key="responses" property3.max="" property0.type=0 property0.value="0" property0.max="" property1.type=3 property0.min="" property3.policy=2 property1.value="voter" property1.min="" property1.max="" propertyCount=5 property4.min="" property4.value="0" property2.min="" property4.max="" property0.policy=2 property3.min="" property4.key="voted" property2.max="" property2.type=0 property1.key="role" property1.policy=2 property3.value="-1" property3.type=0 property4.policy=2 property2.policy=2 property4.type=2 property2.key="sent" agentVersion=1 property3.key="vote" property2.value="0" 
+164 AgentNode  "Consultation.Agent.B" worldName="Consultation.World.B" behaviorType="PublicConsultationBehavior" behaviorName="Consultation.Rules" agentKey="B" agentVersion=1 modelLevel=156 
+165 AgentChannel "Consultation.Channel.AO" agentVersion=1 destinationNode="Consultation.Agent.O" sourceNode="Consultation.Agent.A" modelLevel=156 directed=1 
+166 AgentChannel "Consultation.Channel.OA" agentVersion=1 destinationNode="Consultation.Agent.A" sourceNode="Consultation.Agent.O" modelLevel=156 directed=1 
+167 AgentChannel "Consultation.Channel.BO" agentVersion=1 destinationNode="Consultation.Agent.O" sourceNode="Consultation.Agent.B" modelLevel=156 directed=1 
+168 AgentChannel "Consultation.Channel.OB" agentVersion=1 destinationNode="Consultation.Agent.B" sourceNode="Consultation.Agent.O" modelLevel=156 directed=1 
+170 EntityType "RoundToken" 
+174 Attribute  "Entity.ArrivalTime" 
+175 Attribute  "Entity.Type" 
+176 Attribute  "AgentRound" 
+
+# Model Components
+169 Create     "RoundTrigger" entityType="RoundToken" maxCreations="4" timeBetweenCreations="1" nextId=171 
+171 ModalModel "Agents" outputBindingPortName[0]="completed" outputBinding[0]="AgentRound" outputBindings=1 inputBindings=1 networkId=156 networkType="AgentNetwork" networkName="Consultation" inputBindingPortName[0]="tick" nextId=172 
+172 Dispose    "Done" nexts=0 

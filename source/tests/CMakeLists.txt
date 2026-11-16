@@ -674,7 +674,11 @@ target_link_libraries(genesys_test_simulator_plugin_completion_lifetime
 
 target_compile_features(genesys_test_simulator_plugin_completion_lifetime PRIVATE cxx_std_23)
 
-if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag("-fsanitize=address" GENESYS_HAS_ADDRESS_SANITIZER)
+set(GENESYS_LIFETIME_TEST_LABELS "unit;runtime;plugin;ownership;lifetime")
+if(GENESYS_HAS_ADDRESS_SANITIZER)
+    list(APPEND GENESYS_LIFETIME_TEST_LABELS "asan" "lsan")
     target_compile_options(genesys_test_simulator_plugin_completion_lifetime
         PRIVATE
             -fsanitize=address
@@ -690,7 +694,7 @@ set_property(TARGET genesys_test_simulator_plugin_completion_lifetime PROPERTY F
 
 gtest_discover_tests(genesys_test_simulator_plugin_completion_lifetime
     PROPERTIES
-        LABELS "unit;runtime;plugin;ownership;lifetime;asan;lsan"
+        LABELS "${GENESYS_LIFETIME_TEST_LABELS}"
         ENVIRONMENT "ASAN_OPTIONS=detect_leaks=1:halt_on_error=1;LSAN_OPTIONS=exitcode=23"
 )
 
@@ -780,3 +784,21 @@ target_link_libraries(genesys_diffusion_ascii_demo
         genesys_kernel_util
         genesys_plugins_data
 )
+
+# DSM3 agents: exercise the pure round core and the real modal/persistence path.
+add_executable(genesys_test_agents unit/test_agents.cpp
+    ../applications/modelSpecific/smarts/Agents/PublicConsultation.cpp)
+target_include_directories(genesys_test_agents PRIVATE ${CMAKE_SOURCE_DIR}/source)
+target_link_libraries(genesys_test_agents PRIVATE GTest::gtest_main
+    "$<LINK_GROUP:RESCAN,genesys_kernel_util,genesys_kernel_statistics,genesys_parser,genesys_plugins_data,genesys_plugins_components_minimal,genesys_kernel_simulator_support,genesys_kernel_simulator_runtime>")
+gtest_discover_tests(genesys_test_agents PROPERTIES LABELS "unit;abm;regression")
+add_dependencies(genesys_kernel_unit_tests genesys_test_agents)
+add_executable(genesys_public_consultation
+    ../applications/modelSpecific/smarts/Agents/main.cpp
+    ../applications/modelSpecific/smarts/Agents/PublicConsultation.cpp)
+target_include_directories(genesys_public_consultation PRIVATE ${CMAKE_SOURCE_DIR}/source)
+target_link_libraries(genesys_public_consultation PRIVATE
+    "$<LINK_GROUP:RESCAN,genesys_kernel_util,genesys_kernel_statistics,genesys_parser,genesys_plugins_data,genesys_plugins_components_minimal,genesys_kernel_simulator_support,genesys_kernel_simulator_runtime>")
+add_dependencies(genesys_kernel_unit_tests genesys_public_consultation)
+add_test(NAME AgentExample.PublicConsultation COMMAND genesys_public_consultation)
+set_tests_properties(AgentExample.PublicConsultation PROPERTIES LABELS "abm;integration")
