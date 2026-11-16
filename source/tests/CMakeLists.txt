@@ -674,8 +674,13 @@ target_link_libraries(genesys_test_simulator_plugin_completion_lifetime
 
 target_compile_features(genesys_test_simulator_plugin_completion_lifetime PRIVATE cxx_std_23)
 
-include(CheckCXXCompilerFlag)
-check_cxx_compiler_flag("-fsanitize=address" GENESYS_HAS_ADDRESS_SANITIZER)
+include(CheckCXXSourceCompiles)
+include(CMakePushCheckState)
+cmake_push_check_state(RESET)
+set(CMAKE_REQUIRED_FLAGS "-fsanitize=address")
+set(CMAKE_REQUIRED_LINK_OPTIONS "-fsanitize=address")
+check_cxx_source_compiles("int main() { return 0; }" GENESYS_HAS_ADDRESS_SANITIZER)
+cmake_pop_check_state()
 set(GENESYS_LIFETIME_TEST_LABELS "unit;runtime;plugin;ownership;lifetime")
 if(GENESYS_HAS_ADDRESS_SANITIZER)
     list(APPEND GENESYS_LIFETIME_TEST_LABELS "asan" "lsan")
@@ -791,7 +796,7 @@ add_executable(genesys_test_agents unit/test_agents.cpp
 target_include_directories(genesys_test_agents PRIVATE ${CMAKE_SOURCE_DIR}/source)
 target_link_libraries(genesys_test_agents PRIVATE GTest::gtest_main
     "$<LINK_GROUP:RESCAN,genesys_kernel_util,genesys_kernel_statistics,genesys_parser,genesys_plugins_data,genesys_plugins_components_minimal,genesys_kernel_simulator_support,genesys_kernel_simulator_runtime>")
-gtest_discover_tests(genesys_test_agents PROPERTIES LABELS "unit;abm;regression")
+gtest_discover_tests(genesys_test_agents PROPERTIES LABELS "unit\;abm\;regression")
 add_dependencies(genesys_kernel_unit_tests genesys_test_agents)
 add_executable(genesys_public_consultation
     ../applications/modelSpecific/smarts/Agents/main.cpp
