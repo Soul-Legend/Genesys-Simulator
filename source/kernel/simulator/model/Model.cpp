@@ -21,6 +21,8 @@
 #include <filesystem>
 #include <memory>
 #include <unordered_set>
+#include <cctype>
+#include <vector>
 //#include <stdio.h>
 
 #include "../SourceModelComponent.h"
@@ -54,6 +56,42 @@ void SetDataDefinitionChanged(ModelDataDefinition* dataDefinition,
     }
     for (const auto& child : *dataDefinition->getAttachedData()) {
         SetDataDefinitionChanged(child.second, hasChanged, visited);
+    }
+}
+
+// True when name occurs in text as a whole identifier, as the parser reads it: the
+// characters around it cannot continue an identifier (letters, digits, '_' or '.').
+bool ContainsNameToken(const std::string& text, const std::string& name) {
+    if (name.empty()) {
+        return false;
+    }
+    auto isNameChar = [](char c) {
+        return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_' || c == '.';
+    };
+    for (std::size_t pos = text.find(name); pos != std::string::npos; pos = text.find(name, pos + 1)) {
+        const std::size_t end = pos + name.size();
+        if ((pos == 0 || !isNameChar(text[pos - 1])) && (end == text.size() || !isNameChar(text[end]))) {
+            return true;
+        }
+    }
+    return false;
+}
+
+// Text fields an element would save, except those that only identify the element itself.
+// Expressions (Assign's assignExpr[i], Decide's conditions, Record's expression, ...) are
+// saved as text fields, so this exposes every expression without knowing each plugin.
+void AppendSavedTextFields(Persistence_if* persistence, ModelDataDefinition* element, std::vector<std::string>* texts) {
+    if (persistence == nullptr || element == nullptr || texts == nullptr) {
+        return;
+    }
+    PersistenceRecord fields(*persistence);
+    ModelDataDefinition::SaveInstance(&fields, element);
+    for (const auto& entry : fields) {
+        const std::string& key = entry.second.first;
+        if (entry.second.kind != PersistenceRecord::Entry::text || key == "typename" || key == "name" || key == "label") {
+            continue;
+        }
+        texts->push_back(entry.second.second);
     }
 }
 
@@ -750,6 +788,42 @@ void Model::_clearOrphanedDataDefinitions() {
                 _traceManager->trace(
                     "(" + component->getClassname() + ") " + component->getName() + " < >--> " + "(" + mdd->
                     getClassname() + ") " + mdd->getName());
+            }
+        }
+        // ... by an expression. A data definition used only inside an expression (for example a
+        // Variable in "vBase * 2") has no internal or attached link, and removing it here made
+        // the following expression check fail. Keep every candidate named in a text field of a
+        // component or of a kept data definition; a kept candidate may keep others in turn.
+        if (!orphaned.empty()) {
+            std::vector<std::string> texts;
+            for (ModelComponent* component : *_componentManager->getAllComponents()) {
+                AppendSavedTextFields(_modelPersistence, component, &texts);
+            }
+            for (const std::string& ddtypename : referencedTypes) {
+                for (ModelDataDefinition* element : *_modeldataManager->getDataDefinitionList(ddtypename)->list()) {
+                    if (element != nullptr && orphaned.find(element) == orphaned.end()) {
+                        AppendSavedTextFields(_modelPersistence, element, &texts);
+                    }
+                }
+            }
+            bool keptAny = true;
+            while (keptAny && !orphaned.empty()) {
+                keptAny = false;
+                for (auto it = orphaned.begin(); it != orphaned.end();) {
+                    ModelDataDefinition* candidate = *it;
+                    const bool referenced = std::any_of(texts.begin(), texts.end(), [&](const std::string& text) {
+                        return ContainsNameToken(text, candidate->getName());
+                    });
+                    if (!referenced) {
+                        ++it;
+                        continue;
+                    }
+                    _traceManager->trace("(" + candidate->getClassname() + ") " + candidate->getName() +
+                                         " is referenced by an expression and is kept");
+                    it = orphaned.erase(it);
+                    AppendSavedTextFields(_modelPersistence, candidate, &texts);
+                    keptAny = true;
+                }
             }
         }
         // every one in orphaned list now is really orphaned

@@ -16,7 +16,9 @@
 #include "kernel/simulator/TraceManager.h"
 #include "kernel/simulator/model/Model.h"
 #include "kernel/simulator/model/ModelComponentManager.h"
+#include "kernel/simulator/model/ModelDataManager.h"
 #include "kernel/simulator/model/ModelManager.h"
+#include "plugins/data/DiscreteProcessing/Logic/Variable.h"
 
 namespace {
 namespace fs = std::filesystem;
@@ -162,3 +164,38 @@ TEST_F(ModelRegressionFixture, IdentIsCheckedWithoutCurrentEventAndEvaluatesDuri
         if (i > 0) EXPECT_NE(ids[i], ids[i - 1]);
     }
 }
+
+// Model::check removed data definitions that had no internal or attached link before
+// checking expressions, so a Variable used only inside an expression was deleted and the
+// check failed with "Literal nao encontrado". Decide attaches its references only inside
+// _check, which runs after the removal, so it was affected too.
+TEST_F(ModelRegressionFixture, VariablesUsedOnlyInExpressionsSurviveModelCheck) {
+    const fs::path output = dir.root / "variable.txt";
+    Model* model = load("variable.gen", modelHeader("Variable", 100.0) +
+        "# Model Data Definitions\n"
+        "1   EntityType \"Cliente\"\n"
+        "4   Attribute  \"dobro\"\n"
+        "5   Variable   \"vBase\" value[0]=21.000000 valuePos[0]=\"\" values=1\n"
+        "6   Variable   \"vLimite\" value[0]=1.000000 valuePos[0]=\"\" values=1\n"
+        "7   Variable   \"vSemUso\" value[0]=3.000000 valuePos[0]=\"\" values=1\n\n"
+        "# Model Components\n"
+        "10  Create     \"Chegada\" entityType=\"Cliente\" timeBetweenCreations=\"10\" nextId=11\n"
+        "11  Assign     \"Usa\" assignments=1 assignDest[0]=\"dobro\" assignExpr[0]=\"vBase * 2\" nextId=12\n"
+        "12  Decide     \"Testa\" conditions=1 condition[0]=\"dobro > vLimite\" nexts=2 nextId[0]=13 nextId[1]=14\n"
+        "13  Record     \"Reg\" expression=\"dobro\" expressionName=\"Dobro\" fileName=\"" + output.string() + "\" nextId=14\n"
+        "14  Dispose    \"Saida\" nexts=0\n");
+    ASSERT_NE(model, nullptr);
+
+    ASSERT_TRUE(model->check());
+    ModelDataManager* data = model->getDataManager();
+    EXPECT_NE(data->getDataDefinition(Util::TypeOf<Variable>(), "vBase"), nullptr);
+    EXPECT_NE(data->getDataDefinition(Util::TypeOf<Variable>(), "vLimite"), nullptr);
+    // Pruning still removes a definition that nothing refers to.
+    EXPECT_EQ(data->getDataDefinition(Util::TypeOf<Variable>(), "vSemUso"), nullptr);
+
+    model->getSimulation()->start();
+    const std::vector<double> values = readNumbers(output);
+    ASSERT_GE(values.size(), 5u);
+    for (double value : values) EXPECT_DOUBLE_EQ(value, 42.0);
+}
+
