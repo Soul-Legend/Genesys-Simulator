@@ -86,6 +86,16 @@ std::string appendParserIndex(const std::string& currentKey, double value) {
 	return SparseValueStore::appendIndexKeyFromDouble(currentKey, value);
 }
 
+// Entity of the event being processed. It is nullptr outside event processing,
+// for example when Model::check evaluates expressions before the simulation starts.
+Entity* currentParserEntity(genesyspp_driver& driver) {
+	Model* model = driver.getModel();
+	if (model == nullptr || model->getSimulation() == nullptr || model->getSimulation()->getCurrentEvent() == nullptr) {
+		return nullptr;
+	}
+	return model->getSimulation()->getCurrentEvent()->getEntity();
+}
+
 void copyAttributeStore(genesyspp_driver& driver, const obj_t& destination, const obj_t& source) {
 	Model* model = driver.getModel();
 	auto* entity = model != nullptr && model->getSimulation() != nullptr && model->getSimulation()->getCurrentEvent() != nullptr
@@ -422,7 +432,7 @@ kernelFunction:
     | fTFIN      { if (!driver.isSyntaxOnly()) { $$.valor = driver.getModel()->getSimulation()->getReplicationLength();} }
     | fMAXREP    { if (!driver.isSyntaxOnly()) { $$.valor = driver.getModel()->getSimulation()->getNumberOfReplications();} }
     | fNUMREP    { if (!driver.isSyntaxOnly()) { $$.valor = driver.getModel()->getSimulation()->getCurrentReplicationNumber();} }
-    | fIDENT     { if (!driver.isSyntaxOnly()) { $$.valor = driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->getId();} }
+    | fIDENT     { if (!driver.isSyntaxOnly()) { Entity* entity = currentParserEntity(driver); $$.valor = entity != nullptr ? entity->getId() : 0.0;} }
 	| simulEntitiesWIP  { if (!driver.isSyntaxOnly()) { $$.valor = driver.getModel()->getDataManager()->getNumberOfDataDefinitions(Util::TypeOf<Entity>());} }
 	;
 
@@ -814,15 +824,17 @@ simulationControl:
 
 	//Check if want to set the attribute or variable with expression or just return the expression value, for now just returns expression value
 	assigment  : ATRIB ASSIGN expression    { if (!driver.isSyntaxOnly()) { 
-					// @TODO: getCurrentEvent()->getEntity() may be nullptr if simulation hasn't started yet
+					// Outside event processing there is no entity to assign; only the value is returned.
 					if ($3.isReference && $3.isAttributeReference) {
 						copyAttributeStore(driver, $1, $3);
-					} else {
-						driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->setAttributeValue($1.id, $3.valor);
+					} else if (Entity* entity = currentParserEntity(driver); entity != nullptr) {
+						entity->setAttributeValue($1.id, $3.valor);
 					}
 					$$.valor = $3.valor; } }
 				| ATRIB LBRACKET indexList RBRACKET ASSIGN expression    { if (!driver.isSyntaxOnly()) {
-					driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->setAttributeValue($1.id, $6.valor, $3);
+					if (Entity* entity = currentParserEntity(driver); entity != nullptr) {
+						entity->setAttributeValue($1.id, $6.valor, $3);
+					}
 					$$.valor = $6.valor; } }
 	/****begin_Assignment_plugins****/
 	/**begin_Assignment:Variable**/

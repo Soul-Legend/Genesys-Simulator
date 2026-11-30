@@ -9,6 +9,7 @@
 #include <stdexcept>
 #include <string>
 #include <unistd.h>
+#include <vector>
 
 #include "kernel/simulator/PluginManager.h"
 #include "kernel/simulator/Simulator.h"
@@ -118,4 +119,46 @@ TEST_F(ModelRegressionFixture, ElementSpecificTraceLevelStillOverridesGlobalLeve
     model->getSimulation()->start();
 
     EXPECT_GT(g_tracesFromSpecificLevel, 0);
+}
+
+namespace {
+// Reads the values of a Record output file, skipping its "#..." metadata lines.
+std::vector<double> readNumbers(const fs::path& path) {
+    std::ifstream input(path);
+    std::vector<double> values;
+    std::string line;
+    while (std::getline(input, line)) {
+        if (line.empty() || line.front() == '#') continue;
+        values.push_back(std::stod(line));
+    }
+    return values;
+}
+} // namespace
+
+// IDENT dereferenced the current event unconditionally. Model::check evaluates every
+// expression before the simulation starts, when there is no current event, so a model
+// using IDENT crashed with a segmentation fault at "sim start".
+TEST_F(ModelRegressionFixture, IdentIsCheckedWithoutCurrentEventAndEvaluatesDuringSimulation) {
+    const fs::path output = dir.root / "ident.txt";
+    Model* model = load("ident.gen", modelHeader("Ident", 100.0) +
+        "# Model Data Definitions\n"
+        "1   EntityType \"Cliente\"\n"
+        "4   Attribute  \"meuId\"\n\n"
+        "# Model Components\n"
+        "10  Create     \"Chegada\" entityType=\"Cliente\" timeBetweenCreations=\"10\" nextId=11\n"
+        "11  Assign     \"PegaId\" assignments=1 assignDest[0]=\"meuId\" assignExpr[0]=\"IDENT\" nextId=12\n"
+        "12  Record     \"RegId\" expression=\"meuId\" expressionName=\"Id\" fileName=\"" + output.string() + "\" nextId=13\n"
+        "13  Dispose    \"Saida\" nexts=0\n");
+    ASSERT_NE(model, nullptr);
+
+    EXPECT_DOUBLE_EQ(model->parseExpression("IDENT"), 0.0);
+    ASSERT_TRUE(model->check());
+    model->getSimulation()->start();
+
+    const std::vector<double> ids = readNumbers(output);
+    ASSERT_GE(ids.size(), 5u);
+    for (std::size_t i = 0; i < ids.size(); ++i) {
+        EXPECT_GT(ids[i], 0.0);
+        if (i > 0) EXPECT_NE(ids[i], ids[i - 1]);
+    }
 }
