@@ -23,27 +23,30 @@ target_link_libraries(genesys_worker_core
 
 target_compile_features(genesys_worker_core PUBLIC cxx_std_23)
 
-add_executable(genesys_worker_app
-    main.cpp
-    BaseGenesysWebApplication.cpp
-)
-# Runtime-compiled CppForG code resolves kernel methods from the host executable.
-set_target_properties(genesys_worker_app PROPERTIES ENABLE_EXPORTS ON)
+# The library above is shared with the GUI; build and install the worker executable only on request.
+if(GENESYS_BUILD_WORKER_APPLICATION)
+    add_executable(genesys_worker_app
+        main.cpp
+        BaseGenesysWebApplication.cpp
+    )
+    # Runtime-compiled CppForG code resolves kernel methods from the host executable.
+    set_target_properties(genesys_worker_app PROPERTIES ENABLE_EXPORTS ON)
 
-target_link_libraries(genesys_worker_app
-    PRIVATE
-        "$<LINK_GROUP:RESCAN,genesys_worker_core,genesys_kernel_util,genesys_kernel_statistics,genesys_parser,genesys_plugins_data,genesys_plugins_components_minimal,genesys_kernel_simulator_support,genesys_kernel_simulator_runtime>"
-)
+    target_link_libraries(genesys_worker_app
+        PRIVATE
+            "$<LINK_GROUP:RESCAN,genesys_worker_core,genesys_kernel_util,genesys_kernel_statistics,genesys_parser,genesys_plugins_data,genesys_plugins_components_minimal,genesys_kernel_simulator_support,genesys_kernel_simulator_runtime>"
+    )
 
-target_compile_features(genesys_worker_app PRIVATE cxx_std_23)
+    target_compile_features(genesys_worker_app PRIVATE cxx_std_23)
 
-set_target_properties(genesys_worker_app
-    PROPERTIES
-        OUTPUT_NAME genesys-worker
-)
+    set_target_properties(genesys_worker_app
+        PROPERTIES
+            OUTPUT_NAME genesys-worker
+    )
 
-install(TARGETS genesys_worker_app
-    RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/genesys/system/bin
-)
+    install(TARGETS genesys_worker_app
+        RUNTIME DESTINATION ${CMAKE_INSTALL_LIBEXECDIR}/genesys/system/bin
+    )
 
-add_executable(genesys_worker ALIAS genesys_worker_app)
+    add_executable(genesys_worker ALIAS genesys_worker_app)
+endif()
