@@ -161,6 +161,13 @@ layout: it also validates the model before execution. The code path behind \text
 model's own \texttt{check()} logic, refreshes the graphical data definitions when needed, and marks the
 model as valid or invalid based on the result.
 
+Before checking the components, \texttt{check()} creates the internal data that components declare and
+removes \emph{orphaned} data definitions, that is, definitions that no element uses. A data definition
+counts as used when an element owns it or holds it as attached data, and also when its name appears in a
+text field of a component or of another definition that is kept. The second rule covers expressions: a
+\texttt{Variable} used only in an \texttt{Assign} expression such as \texttt{vBase * 2}, or only in a
+\texttt{Decide} condition, is kept.
+
 The chapter does not invent a separate validation mechanism. It uses the same check action that the GUI
 already exposes.
 

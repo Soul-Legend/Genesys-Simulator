@@ -58,7 +58,7 @@
 \contentsline {section}{\numberline {5.1}Starting from a reproducible baseline}{54}{section.5.1}%
 \contentsline {section}{\numberline {5.2}Creating components and placing them in the model}{55}{section.5.2}%
 \contentsline {section}{\numberline {5.3}Editing properties and provoking one controlled error}{56}{section.5.3}%
-\contentsline {section}{\numberline {5.4}Undo, redo, copy, paste, delete, group, and ungroup}{56}{section.5.4}%
+\contentsline {section}{\numberline {5.4}Undo, redo, copy, paste, delete, group, and ungroup}{59}{section.5.4}%
 \contentsline {section}{\numberline {5.5}Saving and reopening the edited model}{59}{section.5.5}%
 \contentsline {section}{\numberline {5.6}What this chapter proves}{59}{section.5.6}%
 \contentsline {chapter}{\numberline {6}Running Simulations}{63}{chapter.6}%
@@ -70,11 +70,11 @@
 \contentsline {paragraph}{Invalid resource release.}{69}{section*.47}%
 \contentsline {chapter}{\numberline {7}Results, Traces, and Reports}{71}{chapter.7}%
 \contentsline {section}{\numberline {7.1}Trace surfaces and report routing}{72}{section.7.1}%
-\contentsline {section}{\numberline {7.2}Replication and simulation reports}{72}{section.7.2}%
-\contentsline {section}{\numberline {7.3}Aggregated results table}{73}{section.7.3}%
-\contentsline {section}{\numberline {7.4}Grouped result plots}{75}{section.7.4}%
-\contentsline {section}{\numberline {7.5}Comparing replications}{75}{section.7.5}%
-\contentsline {section}{\numberline {7.6}Data to report pipeline and limits}{76}{section.7.6}%
+\contentsline {section}{\numberline {7.2}Replication and simulation reports}{73}{section.7.2}%
+\contentsline {section}{\numberline {7.3}Aggregated results table}{74}{section.7.3}%
+\contentsline {section}{\numberline {7.4}Grouped result plots}{74}{section.7.4}%
+\contentsline {section}{\numberline {7.5}Comparing replications}{77}{section.7.5}%
+\contentsline {section}{\numberline {7.6}Data to report pipeline and limits}{77}{section.7.6}%
 \contentsline {chapter}{\numberline {8}Model Language for Users}{79}{chapter.8}%
 \contentsline {section}{\numberline {8.1}What the model language is}{80}{section.8.1}%
 \contentsline {section}{\numberline {8.2}How a saved model is organized}{80}{section.8.2}%
@@ -531,11 +531,11 @@
 \contentsline {chapter}{\numberline {E}Evidence and Maturity Matrix}{375}{appendix.E}%
 \contentsline {chapter}{\numberline {F}Glossary}{377}{appendix.F}%
 \contentsline {chapter}{\numberline {G}Known Limitations}{379}{appendix.G}%
-\contentsline {section}{\numberline {G.1}Simulation and numerical limits}{379}{section.G.1}%
-\contentsline {section}{\numberline {G.2}Biological and domain limits}{379}{section.G.2}%
-\contentsline {section}{\numberline {G.3}Build and toolchain limits}{380}{section.G.3}%
-\contentsline {section}{\numberline {G.4}Testing and quality limits}{380}{section.G.4}%
-\contentsline {section}{\numberline {G.5}What the appendix does not claim}{380}{section.G.5}%
+\contentsline {section}{\numberline {G.1}Simulation and numerical limits}{379}{appendix.G.1}%
+\contentsline {section}{\numberline {G.2}Biological and domain limits}{379}{appendix.G.2}%
+\contentsline {section}{\numberline {G.3}Build and toolchain limits}{380}{appendix.G.3}%
+\contentsline {section}{\numberline {G.4}Testing and quality limits}{380}{appendix.G.4}%
+\contentsline {section}{\numberline {G.5}What the appendix does not claim}{380}{appendix.G.5}%
 \contentsline {chapter}{Bibliography}{381}{appendix*.196}%
 \contentsline {chapter}{Index}{383}{section*.197}%
 \contentsfinish 
