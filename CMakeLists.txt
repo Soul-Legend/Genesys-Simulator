@@ -130,7 +130,9 @@ if(GENESYS_BUILD_KERNEL AND GENESYS_BUILD_PARSER AND GENESYS_BUILD_PLUGINS)
     )
 endif()
 
-if(GENESYS_BUILD_WORKER_APPLICATION)
+# The main GUI links genesys_worker_core (embedded worker runtime), so the worker library
+# is also needed when only the GUI is enabled; the worker executable stays optional.
+if(GENESYS_BUILD_WORKER_APPLICATION OR GENESYS_BUILD_GUI_APPLICATION)
     add_subdirectory(source/applications/worker)
 endif()
 
