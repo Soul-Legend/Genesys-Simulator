@@ -127,7 +127,32 @@ Record::Record(Model* model, std::string name) : ModelComponent(model, Util::Typ
 }
 
 Record::~Record() {
+	_closeOutputFile();
 	_parentModel->getDataManager()->remove(Util::TypeOf<StatisticsCollector>(), _cstatExpression);
+}
+
+// Opens _filename for appending unless it is already open. A changed file name closes the old one.
+bool Record::_openOutputFile() {
+	if (_file.is_open() && _openFilename == _filename) {
+		return true;
+	}
+	_closeOutputFile();
+	_file.open(_filename, std::ofstream::out | std::ofstream::app);
+	if (!_file.is_open()) {
+		_file.clear();
+		return false;
+	}
+	_openFilename = _filename;
+	_file << std::setprecision(17);
+	return true;
+}
+
+void Record::_closeOutputFile() {
+	if (_file.is_open()) {
+		_file.close();
+	}
+	_file.clear();
+	_openFilename.clear();
 }
 
 std::string Record::show() {
@@ -215,18 +240,16 @@ void Record::_onDispatchEvent(Entity* entity, unsigned int inputPortNumber) {
 		_cstatExpression->getStatistics()->getCollector()->addValue(value);
 	}
 	if (_filename != "") {
-		// @TODO: open and close for every data is not a good idea. Should open when replication starts and close when it finishes.
 		fileinfos = " into \"" + _filename + "\"";
-		std::ofstream file;
-		file.open(_filename, std::ofstream::out | std::ofstream::app);
-		if (file.is_open()) {
-			file << std::setprecision(17);
+		// The stream stays open for the replication. Each line is still flushed, so a reader
+		// sees every observation as soon as it is recorded, as when the file was reopened.
+		if (_openOutputFile()) {
 			if (_timeDependent)
-				file << _parentModel->getSimulation()->getSimulatedTime() << _separator << value << std::endl;
+				_file << _parentModel->getSimulation()->getSimulatedTime() << _separator << value << '\n';
 			else
-				file << value << std::endl;
+				_file << value << '\n';
+			_file.flush();
 		}
-		file.close();
 	}
 	traceSimulation(this, _parentModel->getSimulation()->getSimulatedTime(), entity, this,
 	                "Recording observation" + fileinfos, TraceManager::Level::L7_internal);
@@ -275,9 +298,11 @@ void Record::_initBetweenReplications() {
 	}
 	try {
 		unsigned int numRep = _parentModel->getSimulation()->getCurrentReplicationNumber();
-		std::ofstream file;
-		file.open(_filename, std::ofstream::app);
-		if (file.is_open() && numRep == 1) {
+		// Reopen at each replication start so a file removed or renamed between runs is recreated.
+		_closeOutputFile();
+		const bool opened = _openOutputFile();
+		std::ofstream& file = _file;
+		if (opened && numRep == 1) {
 			// header
 			const std::string datasetName = _datasetName.empty() ? _expressionName : _datasetName;
 			const std::string randomVariableName = _randomVariableName.empty() ? _expressionName : _randomVariableName;
@@ -295,11 +320,10 @@ void Record::_initBetweenReplications() {
 			file << "#TimeDependent=" << (_timeDependent ? "true" : "false") << std::endl;
 			file << "#Columns=" << quotedRecordValue(_timeDependent ? "time value" : "value") << std::endl;
 		}
-		if (file.is_open()) {
+		if (opened) {
 			file << "#ReplicationNumber=" << numRep << std::endl;
 			//"/" << _parentModel->getSimulation()->getNumberOfReplications() << std::endl;
 		}
-		file.close();
 	}
 	catch (...) {
 	}

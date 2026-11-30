@@ -199,3 +199,39 @@ TEST_F(ModelRegressionFixture, VariablesUsedOnlyInExpressionsSurviveModelCheck) 
     for (double value : values) EXPECT_DOUBLE_EQ(value, 42.0);
 }
 
+// Record reopened its output file for every observation (open, append, close). The stream
+// now stays open for the replication; the file must keep the same content: the metadata
+// header once, one "#ReplicationNumber=" line per replication and one line per value.
+TEST_F(ModelRegressionFixture, RecordFileKeepsHeaderAndAllObservationsAcrossReplications) {
+    const fs::path output = dir.root / "record.txt";
+    std::string header = modelHeader("RecordFile", 100.0);
+    header.replace(header.find("numberOfReplications=1"), std::string("numberOfReplications=1").size(),
+                   "numberOfReplications=2");
+    Model* model = load("record.gen", header +
+        "# Model Data Definitions\n"
+        "1   EntityType \"Cliente\"\n\n"
+        "# Model Components\n"
+        "10  Create     \"Chegada\" entityType=\"Cliente\" timeBetweenCreations=\"10\" nextId=11\n"
+        "11  Record     \"Reg\" expression=\"TNOW\" expressionName=\"T\" fileName=\"" + output.string() + "\" nextId=12\n"
+        "12  Dispose    \"Saida\" nexts=0\n");
+    ASSERT_NE(model, nullptr);
+
+    model->getSimulation()->start();
+
+    std::ifstream input(output);
+    std::string line;
+    int formatLines = 0;
+    int values = 0;
+    std::vector<std::string> replications;
+    while (std::getline(input, line)) {
+        if (line.rfind("#Format=", 0) == 0) ++formatLines;
+        else if (line.rfind("#ReplicationNumber=", 0) == 0) replications.push_back(line);
+        else if (!line.empty() && line.front() != '#') ++values;
+    }
+    EXPECT_EQ(formatLines, 1);
+    ASSERT_EQ(replications.size(), 2u);
+    EXPECT_EQ(replications[0], "#ReplicationNumber=1");
+    EXPECT_EQ(replications[1], "#ReplicationNumber=2");
+    // Entities arrive at 0, 10, ..., 100 s: 11 observations in each 100 s replication.
+    EXPECT_EQ(values, 22);
+}
