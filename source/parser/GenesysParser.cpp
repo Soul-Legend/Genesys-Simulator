@@ -66,6 +66,16 @@ std::string appendParserIndex(const std::string& currentKey, double value) {
 	return SparseValueStore::appendIndexKeyFromDouble(currentKey, value);
 }
 
+// Entity of the event being processed. It is nullptr outside event processing,
+// for example when Model::check evaluates expressions before the simulation starts.
+Entity* currentParserEntity(genesyspp_driver& driver) {
+	Model* model = driver.getModel();
+	if (model == nullptr || model->getSimulation() == nullptr || model->getSimulation()->getCurrentEvent() == nullptr) {
+		return nullptr;
+	}
+	return model->getSimulation()->getCurrentEvent()->getEntity();
+}
+
 void copyAttributeStore(genesyspp_driver& driver, const obj_t& destination, const obj_t& source) {
 	Model* model = driver.getModel();
 	auto* entity = model != nullptr && model->getSimulation() != nullptr && model->getSimulation()->getCurrentEvent() != nullptr
@@ -92,7 +102,7 @@ void copyVariableStore(genesyspp_driver& driver, const obj_t& destination, const
 }
 
 
-#line 96 "../GenesysParser.cpp"
+#line 106 "../GenesysParser.cpp"
 
 
 #ifndef YY_
@@ -184,7 +194,7 @@ void copyVariableStore(genesyspp_driver& driver, const obj_t& destination, const
 #define YYRECOVERING()  (!!yyerrstatus_)
 
 namespace yy {
-#line 188 "../GenesysParser.cpp"
+#line 198 "../GenesysParser.cpp"
 
   /// Build a parser object.
   genesyspp_parser::genesyspp_parser (genesyspp_driver& driver_yyarg)
@@ -930,7 +940,7 @@ namespace yy {
   //@$.begin.filename = @$.end.filename = &driver.getFile();
 }
 
-#line 934 "../GenesysParser.cpp"
+#line 944 "../GenesysParser.cpp"
 
 
     /* Initialize the stack.  The initial state will be set in
@@ -1186,463 +1196,463 @@ namespace yy {
           switch (yyn)
             {
   case 2: // input: expression
-#line 303 "bisonparser.yy"
+#line 313 "bisonparser.yy"
                     { if (!driver.isSyntaxOnly()) { driver.setResult(yystack_[0].value.as < obj_t > ().valor);} }
-#line 1192 "../GenesysParser.cpp"
+#line 1202 "../GenesysParser.cpp"
     break;
 
   case 3: // expression: assigment
-#line 308 "bisonparser.yy"
+#line 318 "bisonparser.yy"
                                        { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1198 "../GenesysParser.cpp"
+#line 1208 "../GenesysParser.cpp"
     break;
 
   case 4: // expression: command
-#line 309 "bisonparser.yy"
+#line 319 "bisonparser.yy"
                                        { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1204 "../GenesysParser.cpp"
+#line 1214 "../GenesysParser.cpp"
     break;
 
   case 5: // expression: logicalOr
-#line 310 "bisonparser.yy"
+#line 320 "bisonparser.yy"
                                        { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1210 "../GenesysParser.cpp"
+#line 1220 "../GenesysParser.cpp"
     break;
 
   case 6: // expression: illegal
-#line 311 "bisonparser.yy"
+#line 321 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > ().valor = -1;} }
-#line 1216 "../GenesysParser.cpp"
+#line 1226 "../GenesysParser.cpp"
     break;
 
   case 7: // logicalOr: logicalOr oOR logicalXor
-#line 315 "bisonparser.yy"
+#line 325 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = (int)yystack_[2].value.as < obj_t > ().valor || (int)yystack_[0].value.as < obj_t > ().valor; } }
-#line 1222 "../GenesysParser.cpp"
+#line 1232 "../GenesysParser.cpp"
     break;
 
   case 8: // logicalOr: logicalXor
-#line 316 "bisonparser.yy"
+#line 326 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1228 "../GenesysParser.cpp"
+#line 1238 "../GenesysParser.cpp"
     break;
 
   case 9: // logicalXor: logicalXor oXOR logicalAnd
-#line 320 "bisonparser.yy"
+#line 330 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = (!(int)yystack_[2].value.as < obj_t > ().valor && (int)yystack_[0].value.as < obj_t > ().valor) || ((int)yystack_[2].value.as < obj_t > ().valor && !(int)yystack_[0].value.as < obj_t > ().valor); } }
-#line 1234 "../GenesysParser.cpp"
+#line 1244 "../GenesysParser.cpp"
     break;
 
   case 10: // logicalXor: logicalAnd
-#line 321 "bisonparser.yy"
+#line 331 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1240 "../GenesysParser.cpp"
+#line 1250 "../GenesysParser.cpp"
     break;
 
   case 11: // logicalAnd: logicalAnd oAND logicalNot
-#line 325 "bisonparser.yy"
+#line 335 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = (int)yystack_[2].value.as < obj_t > ().valor && (int)yystack_[0].value.as < obj_t > ().valor; } }
-#line 1246 "../GenesysParser.cpp"
+#line 1256 "../GenesysParser.cpp"
     break;
 
   case 12: // logicalAnd: logicalAnd oNAND logicalNot
-#line 326 "bisonparser.yy"
+#line 336 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = !((int)yystack_[2].value.as < obj_t > ().valor && (int)yystack_[0].value.as < obj_t > ().valor); } }
-#line 1252 "../GenesysParser.cpp"
+#line 1262 "../GenesysParser.cpp"
     break;
 
   case 13: // logicalAnd: logicalNot
-#line 327 "bisonparser.yy"
+#line 337 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1258 "../GenesysParser.cpp"
+#line 1268 "../GenesysParser.cpp"
     break;
 
   case 14: // logicalNot: oNOT logicalNot
-#line 331 "bisonparser.yy"
+#line 341 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = !(int)yystack_[0].value.as < obj_t > ().valor; } }
-#line 1264 "../GenesysParser.cpp"
+#line 1274 "../GenesysParser.cpp"
     break;
 
   case 15: // logicalNot: relational
-#line 332 "bisonparser.yy"
+#line 342 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1270 "../GenesysParser.cpp"
+#line 1280 "../GenesysParser.cpp"
     break;
 
   case 16: // relational: relational "<" additive
-#line 336 "bisonparser.yy"
+#line 346 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor < yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1276 "../GenesysParser.cpp"
+#line 1286 "../GenesysParser.cpp"
     break;
 
   case 17: // relational: relational ">" additive
-#line 337 "bisonparser.yy"
+#line 347 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor > yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1282 "../GenesysParser.cpp"
+#line 1292 "../GenesysParser.cpp"
     break;
 
   case 18: // relational: relational oLE additive
-#line 338 "bisonparser.yy"
+#line 348 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor <= yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1288 "../GenesysParser.cpp"
+#line 1298 "../GenesysParser.cpp"
     break;
 
   case 19: // relational: relational oGE additive
-#line 339 "bisonparser.yy"
+#line 349 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor >= yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1294 "../GenesysParser.cpp"
+#line 1304 "../GenesysParser.cpp"
     break;
 
   case 20: // relational: relational oEQ additive
-#line 340 "bisonparser.yy"
+#line 350 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor == yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1300 "../GenesysParser.cpp"
+#line 1310 "../GenesysParser.cpp"
     break;
 
   case 21: // relational: relational oNE additive
-#line 341 "bisonparser.yy"
+#line 351 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor != yystack_[0].value.as < obj_t > ().valor ? 1 : 0; } }
-#line 1306 "../GenesysParser.cpp"
+#line 1316 "../GenesysParser.cpp"
     break;
 
   case 22: // relational: additive
-#line 342 "bisonparser.yy"
+#line 352 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1312 "../GenesysParser.cpp"
+#line 1322 "../GenesysParser.cpp"
     break;
 
   case 23: // additive: additive "+" multiplicative
-#line 346 "bisonparser.yy"
+#line 356 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor + yystack_[0].value.as < obj_t > ().valor; } }
-#line 1318 "../GenesysParser.cpp"
+#line 1328 "../GenesysParser.cpp"
     break;
 
   case 24: // additive: additive "-" multiplicative
-#line 347 "bisonparser.yy"
+#line 357 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor - yystack_[0].value.as < obj_t > ().valor; } }
-#line 1324 "../GenesysParser.cpp"
+#line 1334 "../GenesysParser.cpp"
     break;
 
   case 25: // additive: multiplicative
-#line 348 "bisonparser.yy"
+#line 358 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1330 "../GenesysParser.cpp"
+#line 1340 "../GenesysParser.cpp"
     break;
 
   case 26: // multiplicative: multiplicative "*" power
-#line 352 "bisonparser.yy"
+#line 362 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor * yystack_[0].value.as < obj_t > ().valor; } }
-#line 1336 "../GenesysParser.cpp"
+#line 1346 "../GenesysParser.cpp"
     break;
 
   case 27: // multiplicative: multiplicative "/" power
-#line 353 "bisonparser.yy"
+#line 363 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[2].value.as < obj_t > ().valor / yystack_[0].value.as < obj_t > ().valor; } }
-#line 1342 "../GenesysParser.cpp"
+#line 1352 "../GenesysParser.cpp"
     break;
 
   case 28: // multiplicative: power
-#line 354 "bisonparser.yy"
+#line 364 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1348 "../GenesysParser.cpp"
+#line 1358 "../GenesysParser.cpp"
     break;
 
   case 29: // power: unary "^" power
-#line 358 "bisonparser.yy"
+#line 368 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = pow(yystack_[2].value.as < obj_t > ().valor, yystack_[0].value.as < obj_t > ().valor); } }
-#line 1354 "../GenesysParser.cpp"
+#line 1364 "../GenesysParser.cpp"
     break;
 
   case 30: // power: unary
-#line 359 "bisonparser.yy"
+#line 369 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1360 "../GenesysParser.cpp"
+#line 1370 "../GenesysParser.cpp"
     break;
 
   case 31: // unary: "-" unary
-#line 363 "bisonparser.yy"
+#line 373 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = -yystack_[0].value.as < obj_t > ().valor; } }
-#line 1366 "../GenesysParser.cpp"
+#line 1376 "../GenesysParser.cpp"
     break;
 
   case 32: // unary: "+" unary
-#line 364 "bisonparser.yy"
+#line 374 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = +yystack_[0].value.as < obj_t > ().valor; } }
-#line 1372 "../GenesysParser.cpp"
+#line 1382 "../GenesysParser.cpp"
     break;
 
   case 33: // unary: primary
-#line 365 "bisonparser.yy"
+#line 375 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > (); } }
-#line 1378 "../GenesysParser.cpp"
+#line 1388 "../GenesysParser.cpp"
     break;
 
   case 34: // primary: number
-#line 369 "bisonparser.yy"
+#line 379 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1384 "../GenesysParser.cpp"
+#line 1394 "../GenesysParser.cpp"
     break;
 
   case 35: // primary: function
-#line 370 "bisonparser.yy"
+#line 380 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1390 "../GenesysParser.cpp"
+#line 1400 "../GenesysParser.cpp"
     break;
 
   case 36: // primary: "(" expression ")"
-#line 371 "bisonparser.yy"
+#line 381 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[1].value.as < obj_t > ();} }
-#line 1396 "../GenesysParser.cpp"
+#line 1406 "../GenesysParser.cpp"
     break;
 
   case 37: // primary: attribute
-#line 372 "bisonparser.yy"
+#line 382 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1402 "../GenesysParser.cpp"
+#line 1412 "../GenesysParser.cpp"
     break;
 
   case 38: // primary: simulationResponse
-#line 373 "bisonparser.yy"
+#line 383 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1408 "../GenesysParser.cpp"
+#line 1418 "../GenesysParser.cpp"
     break;
 
   case 39: // primary: simulationControl
-#line 374 "bisonparser.yy"
+#line 384 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1414 "../GenesysParser.cpp"
+#line 1424 "../GenesysParser.cpp"
     break;
 
   case 40: // primary: variable
-#line 379 "bisonparser.yy"
+#line 389 "bisonparser.yy"
                                               { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1420 "../GenesysParser.cpp"
+#line 1430 "../GenesysParser.cpp"
     break;
 
   case 41: // primary: formula
-#line 383 "bisonparser.yy"
+#line 393 "bisonparser.yy"
                                               { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > () = yystack_[0].value.as < obj_t > ();} }
-#line 1426 "../GenesysParser.cpp"
+#line 1436 "../GenesysParser.cpp"
     break;
 
   case 42: // number: NUMD
-#line 390 "bisonparser.yy"
+#line 400 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor;} }
-#line 1432 "../GenesysParser.cpp"
+#line 1442 "../GenesysParser.cpp"
     break;
 
   case 43: // number: NUMH
-#line 391 "bisonparser.yy"
+#line 401 "bisonparser.yy"
                                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor;} }
-#line 1438 "../GenesysParser.cpp"
+#line 1448 "../GenesysParser.cpp"
     break;
 
   case 44: // command: commandIF
-#line 395 "bisonparser.yy"
+#line 405 "bisonparser.yy"
                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1444 "../GenesysParser.cpp"
+#line 1454 "../GenesysParser.cpp"
     break;
 
   case 45: // command: commandFOR
-#line 396 "bisonparser.yy"
+#line 406 "bisonparser.yy"
                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1450 "../GenesysParser.cpp"
+#line 1460 "../GenesysParser.cpp"
     break;
 
   case 46: // commandIF: cIF "(" expression "," expression "," expression ")"
-#line 400 "bisonparser.yy"
+#line 410 "bisonparser.yy"
                                                            { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[5].value.as < obj_t > ().valor != 0 ? yystack_[3].value.as < obj_t > ().valor : yystack_[1].value.as < obj_t > ().valor; } }
-#line 1456 "../GenesysParser.cpp"
+#line 1466 "../GenesysParser.cpp"
     break;
 
   case 47: // commandIF: cIF "(" expression "," expression ")"
-#line 401 "bisonparser.yy"
+#line 411 "bisonparser.yy"
                                                             { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[3].value.as < obj_t > ().valor != 0 ? yystack_[1].value.as < obj_t > ().valor : 0; } }
-#line 1462 "../GenesysParser.cpp"
+#line 1472 "../GenesysParser.cpp"
     break;
 
   case 48: // commandFOR: cFOR variable "=" expression cTO expression cDO assigment
-#line 406 "bisonparser.yy"
+#line 416 "bisonparser.yy"
                                                                 { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > ().valor = 0; } }
-#line 1468 "../GenesysParser.cpp"
+#line 1478 "../GenesysParser.cpp"
     break;
 
   case 49: // commandFOR: cFOR attribute "=" expression cTO expression cDO assigment
-#line 407 "bisonparser.yy"
+#line 417 "bisonparser.yy"
                                                                   { if (!driver.isSyntaxOnly()) {yylhs.value.as < obj_t > ().valor = 0; } }
-#line 1474 "../GenesysParser.cpp"
+#line 1484 "../GenesysParser.cpp"
     break;
 
   case 50: // function: mathFunction
-#line 411 "bisonparser.yy"
+#line 421 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1480 "../GenesysParser.cpp"
+#line 1490 "../GenesysParser.cpp"
     break;
 
   case 51: // function: trigonFunction
-#line 412 "bisonparser.yy"
+#line 422 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1486 "../GenesysParser.cpp"
+#line 1496 "../GenesysParser.cpp"
     break;
 
   case 52: // function: probFunction
-#line 413 "bisonparser.yy"
+#line 423 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1492 "../GenesysParser.cpp"
+#line 1502 "../GenesysParser.cpp"
     break;
 
   case 53: // function: kernelFunction
-#line 414 "bisonparser.yy"
+#line 424 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1498 "../GenesysParser.cpp"
+#line 1508 "../GenesysParser.cpp"
     break;
 
   case 54: // function: elementFunction
-#line 415 "bisonparser.yy"
+#line 425 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1504 "../GenesysParser.cpp"
+#line 1514 "../GenesysParser.cpp"
     break;
 
   case 55: // function: pluginFunction
-#line 416 "bisonparser.yy"
+#line 426 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1510 "../GenesysParser.cpp"
+#line 1520 "../GenesysParser.cpp"
     break;
 
   case 56: // function: userFunction
-#line 417 "bisonparser.yy"
+#line 427 "bisonparser.yy"
                          { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 1516 "../GenesysParser.cpp"
+#line 1526 "../GenesysParser.cpp"
     break;
 
   case 57: // kernelFunction: fTNOW
-#line 421 "bisonparser.yy"
+#line 431 "bisonparser.yy"
                  { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getSimulation()->getSimulatedTime();} }
-#line 1522 "../GenesysParser.cpp"
+#line 1532 "../GenesysParser.cpp"
     break;
 
   case 58: // kernelFunction: fTFIN
-#line 422 "bisonparser.yy"
+#line 432 "bisonparser.yy"
                  { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getSimulation()->getReplicationLength();} }
-#line 1528 "../GenesysParser.cpp"
+#line 1538 "../GenesysParser.cpp"
     break;
 
   case 59: // kernelFunction: fMAXREP
-#line 423 "bisonparser.yy"
+#line 433 "bisonparser.yy"
                  { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getSimulation()->getNumberOfReplications();} }
-#line 1534 "../GenesysParser.cpp"
+#line 1544 "../GenesysParser.cpp"
     break;
 
   case 60: // kernelFunction: fNUMREP
-#line 424 "bisonparser.yy"
+#line 434 "bisonparser.yy"
                  { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getSimulation()->getCurrentReplicationNumber();} }
-#line 1540 "../GenesysParser.cpp"
+#line 1550 "../GenesysParser.cpp"
     break;
 
   case 61: // kernelFunction: fIDENT
-#line 425 "bisonparser.yy"
-                 { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->getId();} }
-#line 1546 "../GenesysParser.cpp"
+#line 435 "bisonparser.yy"
+                 { if (!driver.isSyntaxOnly()) { Entity* entity = currentParserEntity(driver); yylhs.value.as < obj_t > ().valor = entity != nullptr ? entity->getId() : 0.0;} }
+#line 1556 "../GenesysParser.cpp"
     break;
 
   case 62: // kernelFunction: simulEntitiesWIP
-#line 426 "bisonparser.yy"
+#line 436 "bisonparser.yy"
                             { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = driver.getModel()->getDataManager()->getNumberOfDataDefinitions(Util::TypeOf<Entity>());} }
-#line 1552 "../GenesysParser.cpp"
+#line 1562 "../GenesysParser.cpp"
     break;
 
   case 63: // elementFunction: fTAVG "(" CSTAT ")"
-#line 431 "bisonparser.yy"
+#line 441 "bisonparser.yy"
                                { if (!driver.isSyntaxOnly()) {
                     StatisticsCollector* cstat = ((StatisticsCollector*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<StatisticsCollector>(), yystack_[1].value.as < obj_t > ().id)));
                     double value = cstat->getStatistics()->average();
                     yylhs.value.as < obj_t > ().valor = value; } }
-#line 1561 "../GenesysParser.cpp"
+#line 1571 "../GenesysParser.cpp"
     break;
 
   case 64: // elementFunction: fCOUNT "(" COUNTER ")"
-#line 435 "bisonparser.yy"
+#line 445 "bisonparser.yy"
                                  { if (!driver.isSyntaxOnly()) {
 					Counter* counter = ((Counter*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Counter>(), yystack_[1].value.as < obj_t > ().id)));
                     double value = counter->getCountValue();
                     yylhs.value.as < obj_t > ().valor = value; } }
-#line 1570 "../GenesysParser.cpp"
+#line 1580 "../GenesysParser.cpp"
     break;
 
   case 65: // trigonFunction: fSIN "(" expression ")"
-#line 442 "bisonparser.yy"
+#line 452 "bisonparser.yy"
                                   { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = sin(yystack_[1].value.as < obj_t > ().valor); } }
-#line 1576 "../GenesysParser.cpp"
+#line 1586 "../GenesysParser.cpp"
     break;
 
   case 66: // trigonFunction: fCOS "(" expression ")"
-#line 443 "bisonparser.yy"
+#line 453 "bisonparser.yy"
                                   { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = cos(yystack_[1].value.as < obj_t > ().valor); } }
-#line 1582 "../GenesysParser.cpp"
+#line 1592 "../GenesysParser.cpp"
     break;
 
   case 67: // mathFunction: fROUND "(" expression ")"
-#line 447 "bisonparser.yy"
+#line 457 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = round(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1588 "../GenesysParser.cpp"
+#line 1598 "../GenesysParser.cpp"
     break;
 
   case 68: // mathFunction: fFRAC "(" expression ")"
-#line 448 "bisonparser.yy"
+#line 458 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[1].value.as < obj_t > ().valor - (int) yystack_[1].value.as < obj_t > ().valor;} }
-#line 1594 "../GenesysParser.cpp"
+#line 1604 "../GenesysParser.cpp"
     break;
 
   case 69: // mathFunction: fTRUNC "(" expression ")"
-#line 449 "bisonparser.yy"
+#line 459 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = trunc(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1600 "../GenesysParser.cpp"
+#line 1610 "../GenesysParser.cpp"
     break;
 
   case 70: // mathFunction: fEXP "(" expression ")"
-#line 450 "bisonparser.yy"
+#line 460 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = exp(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1606 "../GenesysParser.cpp"
+#line 1616 "../GenesysParser.cpp"
     break;
 
   case 71: // mathFunction: fSQRT "(" expression ")"
-#line 451 "bisonparser.yy"
+#line 461 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = sqrt(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1612 "../GenesysParser.cpp"
+#line 1622 "../GenesysParser.cpp"
     break;
 
   case 72: // mathFunction: fLOG "(" expression ")"
-#line 452 "bisonparser.yy"
+#line 462 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = log10(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1618 "../GenesysParser.cpp"
+#line 1628 "../GenesysParser.cpp"
     break;
 
   case 73: // mathFunction: fLN "(" expression ")"
-#line 453 "bisonparser.yy"
+#line 463 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = log(yystack_[1].value.as < obj_t > ().valor);} }
-#line 1624 "../GenesysParser.cpp"
+#line 1634 "../GenesysParser.cpp"
     break;
 
   case 74: // mathFunction: fMOD "(" expression "," expression ")"
-#line 454 "bisonparser.yy"
+#line 464 "bisonparser.yy"
                                                { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = (int) yystack_[3].value.as < obj_t > ().valor % (int) yystack_[1].value.as < obj_t > ().valor; } }
-#line 1630 "../GenesysParser.cpp"
+#line 1640 "../GenesysParser.cpp"
     break;
 
   case 75: // mathFunction: mathMIN "(" expression "," expression ")"
-#line 455 "bisonparser.yy"
+#line 465 "bisonparser.yy"
                                                 { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = std::min(yystack_[3].value.as < obj_t > ().valor, yystack_[1].value.as < obj_t > ().valor); } }
-#line 1636 "../GenesysParser.cpp"
+#line 1646 "../GenesysParser.cpp"
     break;
 
   case 76: // mathFunction: mathMAX "(" expression "," expression ")"
-#line 456 "bisonparser.yy"
+#line 466 "bisonparser.yy"
                                                 { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = std::max(yystack_[3].value.as < obj_t > ().valor, yystack_[1].value.as < obj_t > ().valor); } }
-#line 1642 "../GenesysParser.cpp"
+#line 1652 "../GenesysParser.cpp"
     break;
 
   case 77: // probFunction: fRND1
-#line 460 "bisonparser.yy"
+#line 470 "bisonparser.yy"
                                                      { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleUniform(0.0,1.0); }
 		catch (const std::exception& e) {
@@ -1662,11 +1672,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1666 "../GenesysParser.cpp"
+#line 1676 "../GenesysParser.cpp"
     break;
 
   case 78: // probFunction: fEXPO "(" expression ")"
-#line 479 "bisonparser.yy"
+#line 489 "bisonparser.yy"
                                      { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleExponential(yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1686,11 +1696,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1690 "../GenesysParser.cpp"
+#line 1700 "../GenesysParser.cpp"
     break;
 
   case 79: // probFunction: fNORM "(" expression "," expression ")"
-#line 498 "bisonparser.yy"
+#line 508 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleNormal(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1710,11 +1720,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1714 "../GenesysParser.cpp"
+#line 1724 "../GenesysParser.cpp"
     break;
 
   case 80: // probFunction: fUNIF "(" expression "," expression ")"
-#line 517 "bisonparser.yy"
+#line 527 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleUniform(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1734,11 +1744,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1738 "../GenesysParser.cpp"
+#line 1748 "../GenesysParser.cpp"
     break;
 
   case 81: // probFunction: fWEIB "(" expression "," expression ")"
-#line 536 "bisonparser.yy"
+#line 546 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleWeibull(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1758,11 +1768,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1762 "../GenesysParser.cpp"
+#line 1772 "../GenesysParser.cpp"
     break;
 
   case 82: // probFunction: fLOGN "(" expression "," expression ")"
-#line 555 "bisonparser.yy"
+#line 565 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleLogNormal(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1782,11 +1792,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1786 "../GenesysParser.cpp"
+#line 1796 "../GenesysParser.cpp"
     break;
 
   case 83: // probFunction: fGAMM "(" expression "," expression ")"
-#line 574 "bisonparser.yy"
+#line 584 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleGamma(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1806,11 +1816,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1810 "../GenesysParser.cpp"
+#line 1820 "../GenesysParser.cpp"
     break;
 
   case 84: // probFunction: fERLA "(" expression "," expression ")"
-#line 593 "bisonparser.yy"
+#line 603 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleErlang(yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1830,11 +1840,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1834 "../GenesysParser.cpp"
+#line 1844 "../GenesysParser.cpp"
     break;
 
   case 85: // probFunction: fTRIA "(" expression "," expression "," expression ")"
-#line 612 "bisonparser.yy"
+#line 622 "bisonparser.yy"
                                                                     { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleTriangular(yystack_[5].value.as < obj_t > ().valor,yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1854,11 +1864,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1858 "../GenesysParser.cpp"
+#line 1868 "../GenesysParser.cpp"
     break;
 
   case 86: // probFunction: fBETA "(" expression "," expression "," expression "," expression ")"
-#line 631 "bisonparser.yy"
+#line 641 "bisonparser.yy"
                                                                                   { if (!driver.isSyntaxOnly()) {
 		try { yylhs.value.as < obj_t > ().valor = driver.getSampler()->sampleBeta(yystack_[7].value.as < obj_t > ().valor,yystack_[5].value.as < obj_t > ().valor,yystack_[3].value.as < obj_t > ().valor,yystack_[1].value.as < obj_t > ().valor); }
 		catch (const std::exception& e) {
@@ -1878,11 +1888,11 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1882 "../GenesysParser.cpp"
+#line 1892 "../GenesysParser.cpp"
     break;
 
   case 87: // probFunction: fDISC "(" listaparm ")"
-#line 650 "bisonparser.yy"
+#line 660 "bisonparser.yy"
                                                     { if (!driver.isSyntaxOnly()) {
 		try {
 			std::vector<double> probabilities;
@@ -1917,41 +1927,41 @@ namespace yy {
 			YYERROR;
 		}
 	} }
-#line 1921 "../GenesysParser.cpp"
+#line 1931 "../GenesysParser.cpp"
     break;
 
   case 88: // userFunction: "USER" "(" expression ")"
-#line 689 "bisonparser.yy"
+#line 699 "bisonparser.yy"
                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = yystack_[1].value.as < obj_t > ().valor; } }
-#line 1927 "../GenesysParser.cpp"
+#line 1937 "../GenesysParser.cpp"
     break;
 
   case 89: // listaparm: listaparm "," expression "," expression
-#line 693 "bisonparser.yy"
+#line 703 "bisonparser.yy"
                                                      { if (!driver.isSyntaxOnly()) { yylhs.value.as < std::vector<std::pair<double, double>> > () = std::move(yystack_[4].value.as < std::vector<std::pair<double, double>> > ()); yylhs.value.as < std::vector<std::pair<double, double>> > ().emplace_back(yystack_[2].value.as < obj_t > ().valor, yystack_[0].value.as < obj_t > ().valor); } }
-#line 1933 "../GenesysParser.cpp"
+#line 1943 "../GenesysParser.cpp"
     break;
 
   case 90: // listaparm: expression "," expression
-#line 694 "bisonparser.yy"
+#line 704 "bisonparser.yy"
                                                      { if (!driver.isSyntaxOnly()) { yylhs.value.as < std::vector<std::pair<double, double>> > ().emplace_back(yystack_[2].value.as < obj_t > ().valor, yystack_[0].value.as < obj_t > ().valor); } }
-#line 1939 "../GenesysParser.cpp"
+#line 1949 "../GenesysParser.cpp"
     break;
 
   case 91: // indexList: expression
-#line 698 "bisonparser.yy"
+#line 708 "bisonparser.yy"
                                                   { if (!driver.isSyntaxOnly()) { yylhs.value.as < std::string > () = parserIndexPart(yystack_[0].value.as < obj_t > ().valor); } }
-#line 1945 "../GenesysParser.cpp"
+#line 1955 "../GenesysParser.cpp"
     break;
 
   case 92: // indexList: indexList "," expression
-#line 699 "bisonparser.yy"
+#line 709 "bisonparser.yy"
                                                   { if (!driver.isSyntaxOnly()) { yylhs.value.as < std::string > () = appendParserIndex(yystack_[2].value.as < std::string > (), yystack_[0].value.as < obj_t > ().valor); } }
-#line 1951 "../GenesysParser.cpp"
+#line 1961 "../GenesysParser.cpp"
     break;
 
   case 93: // illegal: ILLEGAL
-#line 704 "bisonparser.yy"
+#line 714 "bisonparser.yy"
                           { if (!driver.isSyntaxOnly()) {
 		driver.setResult(-1);
 		std::string lexema = yystack_[0].value.as < obj_t > ().tipo;
@@ -1972,11 +1982,11 @@ namespace yy {
 			}
 		}
 	} }
-#line 1976 "../GenesysParser.cpp"
+#line 1986 "../GenesysParser.cpp"
     break;
 
   case 94: // attribute: ATRIB
-#line 729 "bisonparser.yy"
+#line 739 "bisonparser.yy"
                    { if (!driver.isSyntaxOnly()) {
 		double attributeValue = 0.0;
 		//std::cout << "Tentando..." << std::endl;
@@ -1989,11 +1999,11 @@ namespace yy {
 		yylhs.value.as < obj_t > ().isReference = true;
 		yylhs.value.as < obj_t > ().isAttributeReference = true;
 	} }
-#line 1993 "../GenesysParser.cpp"
+#line 2003 "../GenesysParser.cpp"
     break;
 
   case 95: // attribute: ATRIB "[" indexList "]"
-#line 741 "bisonparser.yy"
+#line 751 "bisonparser.yy"
                                              { if (!driver.isSyntaxOnly()) {
 		double attributeValue = 0.0;
 		if (driver.getModel()->getSimulation()->getCurrentEvent() != nullptr) {
@@ -2004,47 +2014,47 @@ namespace yy {
 		yylhs.value.as < obj_t > ().isReference = false;
 		yylhs.value.as < obj_t > ().isAttributeReference = true;
 	} }
-#line 2008 "../GenesysParser.cpp"
+#line 2018 "../GenesysParser.cpp"
     break;
 
   case 96: // simulationResponse: SIMRESP
-#line 754 "bisonparser.yy"
+#line 764 "bisonparser.yy"
                    { if (!driver.isSyntaxOnly()) {
 		yylhs.value.as < obj_t > ().valor = driver.getSimulationResponseValueAsDouble(yystack_[0].value.as < obj_t > ().tipo);
 	} }
-#line 2016 "../GenesysParser.cpp"
+#line 2026 "../GenesysParser.cpp"
     break;
 
   case 97: // simulationControl: SIMCTRL
-#line 760 "bisonparser.yy"
+#line 770 "bisonparser.yy"
                    { if (!driver.isSyntaxOnly()) {
 		yylhs.value.as < obj_t > ().valor = driver.getSimulationControlValueAsDouble(yystack_[0].value.as < obj_t > ().tipo);
 	} }
-#line 2024 "../GenesysParser.cpp"
+#line 2034 "../GenesysParser.cpp"
     break;
 
   case 98: // variable: VARI
-#line 768 "bisonparser.yy"
+#line 778 "bisonparser.yy"
                             { if (!driver.isSyntaxOnly()) {
 					yylhs.value.as < obj_t > ().valor = ((Variable*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Variable>(), yystack_[0].value.as < obj_t > ().id)))->getValue();
 					yylhs.value.as < obj_t > ().isReference = true;
 					yylhs.value.as < obj_t > ().isAttributeReference = false;
 				} }
-#line 2034 "../GenesysParser.cpp"
+#line 2044 "../GenesysParser.cpp"
     break;
 
   case 99: // variable: VARI "[" indexList "]"
-#line 773 "bisonparser.yy"
+#line 783 "bisonparser.yy"
                                                                             { if (!driver.isSyntaxOnly()) {
 					yylhs.value.as < obj_t > ().valor = ((Variable*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Variable>(), yystack_[3].value.as < obj_t > ().id)))->getValue(yystack_[1].value.as < std::string > ());
 					yylhs.value.as < obj_t > ().isReference = false;
 					yylhs.value.as < obj_t > ().isAttributeReference = false;
 				} }
-#line 2044 "../GenesysParser.cpp"
+#line 2054 "../GenesysParser.cpp"
     break;
 
   case 100: // formula: FORM
-#line 783 "bisonparser.yy"
+#line 793 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) {
 					std::string index = "";
 					Formula* formula = dynamic_cast<Formula*>(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Formula>(), yystack_[0].value.as < obj_t > ().id));
@@ -2052,11 +2062,11 @@ namespace yy {
 					//std::cout << "Formula["<< index <<"]="<< expression << std::endl;
 					double value = 0.0; //@TODO: Can't parse the epression!  //formula->getValue(index);
 					yylhs.value.as < obj_t > ().valor = value;} }
-#line 2056 "../GenesysParser.cpp"
+#line 2066 "../GenesysParser.cpp"
     break;
 
   case 101: // formula: FORM "[" expression "]"
-#line 790 "bisonparser.yy"
+#line 800 "bisonparser.yy"
                                                                     { if (!driver.isSyntaxOnly()) {
 					std::string index = std::to_string(static_cast<unsigned int>(yystack_[1].value.as < obj_t > ().valor));
 					Formula* formula = dynamic_cast<Formula*>(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Formula>(), yystack_[3].value.as < obj_t > ().id));
@@ -2064,11 +2074,11 @@ namespace yy {
 					//std::cout << "Formula["<< index <<"]="<< expression << std::endl;
 					double value = 0.0; //@TODO: Can't parse the epression!  //formula->getValue(index);
 					yylhs.value.as < obj_t > ().valor = value;} }
-#line 2068 "../GenesysParser.cpp"
+#line 2078 "../GenesysParser.cpp"
     break;
 
   case 102: // formula: FORM "[" expression "," expression "]"
-#line 797 "bisonparser.yy"
+#line 807 "bisonparser.yy"
                                                                                    { if (!driver.isSyntaxOnly()) {
 					std::string index = std::to_string(static_cast<unsigned int>(yystack_[3].value.as < obj_t > ().valor)) +","+std::to_string(static_cast<unsigned int>(yystack_[1].value.as < obj_t > ().valor));
 					Formula* formula = dynamic_cast<Formula*>(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Formula>(), yystack_[5].value.as < obj_t > ().id));
@@ -2076,11 +2086,11 @@ namespace yy {
 					//std::cout << "Formula["<< index <<"]="<< expression << std::endl;
 					double value = 0.0; //@TODO: Can't parse the epression!  //formula->getValue(index);
 					yylhs.value.as < obj_t > ().valor = value;} }
-#line 2080 "../GenesysParser.cpp"
+#line 2090 "../GenesysParser.cpp"
     break;
 
   case 103: // formula: FORM "[" expression "," expression "," expression "]"
-#line 804 "bisonparser.yy"
+#line 814 "bisonparser.yy"
                                                                                                   { if (!driver.isSyntaxOnly()) {
 					std::string index = std::to_string(static_cast<unsigned int>(yystack_[5].value.as < obj_t > ().valor)) +","+std::to_string(static_cast<unsigned int>(yystack_[3].value.as < obj_t > ().valor))+","+std::to_string(static_cast<unsigned int>(yystack_[1].value.as < obj_t > ().valor));
 					Formula* formula = dynamic_cast<Formula*>(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Formula>(), yystack_[7].value.as < obj_t > ().id));
@@ -2088,32 +2098,34 @@ namespace yy {
 					//std::cout << "Formula["<< index <<"]="<< expression << std::endl;
 					double value = 0.0; //@TODO: Can't parse the epression!  //formula->getValue(index);
 					yylhs.value.as < obj_t > ().valor = value;} }
-#line 2092 "../GenesysParser.cpp"
+#line 2102 "../GenesysParser.cpp"
     break;
 
   case 104: // assigment: ATRIB "=" expression
-#line 816 "bisonparser.yy"
+#line 826 "bisonparser.yy"
                                                 { if (!driver.isSyntaxOnly()) {
-					// @TODO: getCurrentEvent()->getEntity() may be nullptr if simulation hasn't started yet
+					// Outside event processing there is no entity to assign; only the value is returned.
 					if (yystack_[0].value.as < obj_t > ().isReference && yystack_[0].value.as < obj_t > ().isAttributeReference) {
 						copyAttributeStore(driver, yystack_[2].value.as < obj_t > (), yystack_[0].value.as < obj_t > ());
-					} else {
-						driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->setAttributeValue(yystack_[2].value.as < obj_t > ().id, yystack_[0].value.as < obj_t > ().valor);
+					} else if (Entity* entity = currentParserEntity(driver); entity != nullptr) {
+						entity->setAttributeValue(yystack_[2].value.as < obj_t > ().id, yystack_[0].value.as < obj_t > ().valor);
 					}
 					yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 2105 "../GenesysParser.cpp"
+#line 2115 "../GenesysParser.cpp"
     break;
 
   case 105: // assigment: ATRIB "[" indexList "]" "=" expression
-#line 824 "bisonparser.yy"
+#line 834 "bisonparser.yy"
                                                                                          { if (!driver.isSyntaxOnly()) {
-					driver.getModel()->getSimulation()->getCurrentEvent()->getEntity()->setAttributeValue(yystack_[5].value.as < obj_t > ().id, yystack_[0].value.as < obj_t > ().valor, yystack_[3].value.as < std::string > ());
+					if (Entity* entity = currentParserEntity(driver); entity != nullptr) {
+						entity->setAttributeValue(yystack_[5].value.as < obj_t > ().id, yystack_[0].value.as < obj_t > ().valor, yystack_[3].value.as < std::string > ());
+					}
 					yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 2113 "../GenesysParser.cpp"
+#line 2125 "../GenesysParser.cpp"
     break;
 
   case 106: // assigment: VARI "=" expression
-#line 829 "bisonparser.yy"
+#line 841 "bisonparser.yy"
                                                                 { if (!driver.isSyntaxOnly()) {
 					if (yystack_[0].value.as < obj_t > ().isReference && !yystack_[0].value.as < obj_t > ().isAttributeReference) {
 						copyVariableStore(driver, yystack_[2].value.as < obj_t > (), yystack_[0].value.as < obj_t > ());
@@ -2122,38 +2134,38 @@ namespace yy {
 					}
 					yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor;
 					} }
-#line 2126 "../GenesysParser.cpp"
+#line 2138 "../GenesysParser.cpp"
     break;
 
   case 107: // assigment: VARI "[" indexList "]" "=" expression
-#line 837 "bisonparser.yy"
+#line 849 "bisonparser.yy"
                                                                                         { if (!driver.isSyntaxOnly()) {
 					((Variable*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Variable>(), yystack_[5].value.as < obj_t > ().id)))->setValue(yystack_[0].value.as < obj_t > ().valor, yystack_[3].value.as < std::string > ());
 					yylhs.value.as < obj_t > ().valor = yystack_[0].value.as < obj_t > ().valor; } }
-#line 2134 "../GenesysParser.cpp"
+#line 2146 "../GenesysParser.cpp"
     break;
 
   case 108: // pluginFunction: CTEZERO
-#line 847 "bisonparser.yy"
+#line 859 "bisonparser.yy"
                                                      { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = 0; } }
-#line 2140 "../GenesysParser.cpp"
+#line 2152 "../GenesysParser.cpp"
     break;
 
   case 109: // pluginFunction: fNQ "(" QUEUE ")"
-#line 850 "bisonparser.yy"
+#line 862 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) {   //std::cout << "Queue ID: " << $3.id << ", Size: " << ((Queue*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), $3.id)))->size() << std::endl;
                                         yylhs.value.as < obj_t > ().valor = ((Queue*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), yystack_[1].value.as < obj_t > ().id)))->size();} }
-#line 2147 "../GenesysParser.cpp"
+#line 2159 "../GenesysParser.cpp"
     break;
 
   case 110: // pluginFunction: fLASTINQ "(" QUEUE ")"
-#line 852 "bisonparser.yy"
+#line 864 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) {/*For now does nothing because need acces to list of QUEUE, or at least the last element*/ } }
-#line 2153 "../GenesysParser.cpp"
+#line 2165 "../GenesysParser.cpp"
     break;
 
   case 111: // pluginFunction: fFIRSTINQ "(" QUEUE ")"
-#line 853 "bisonparser.yy"
+#line 865 "bisonparser.yy"
                                     { if (!driver.isSyntaxOnly()) {
                 if (((Queue*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), yystack_[1].value.as < obj_t > ().id)))->size() > 0){
                     //id da 1a entidade da fila, talvez pegar nome
@@ -2161,61 +2173,61 @@ namespace yy {
                 }else{
                     yylhs.value.as < obj_t > ().valor = 0;
                 } } }
-#line 2165 "../GenesysParser.cpp"
+#line 2177 "../GenesysParser.cpp"
     break;
 
   case 112: // pluginFunction: fSAQUE "(" QUEUE "," ATRIB ")"
-#line 860 "bisonparser.yy"
+#line 872 "bisonparser.yy"
                                        { if (!driver.isSyntaxOnly()) {
                 //Util::identification queueID = $3.id;
                 Util::identification attrID = yystack_[1].value.as < obj_t > ().id;
                 double sum = ((Queue*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), yystack_[3].value.as < obj_t > ().id)))->sumAttributesFromWaiting(attrID);
                 yylhs.value.as < obj_t > ().valor = sum; } }
-#line 2175 "../GenesysParser.cpp"
+#line 2187 "../GenesysParser.cpp"
     break;
 
   case 113: // pluginFunction: fAQUE "(" QUEUE "," NUMD "," ATRIB ")"
-#line 865 "bisonparser.yy"
+#line 877 "bisonparser.yy"
                                              { if (!driver.isSyntaxOnly()) {
                 //Util::identification queueID = $3.id;
                 Util::identification attrID = yystack_[1].value.as < obj_t > ().id;
                 double value = ((Queue*)(driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), yystack_[5].value.as < obj_t > ().id)))->getAttributeFromWaitingRank(yystack_[3].value.as < obj_t > ().valor-1, attrID); // rank starts on 0 in genesys
                 yylhs.value.as < obj_t > ().valor = value; } }
-#line 2185 "../GenesysParser.cpp"
-    break;
-
-  case 114: // pluginFunction: fMR "(" RESOURCE ")"
-#line 873 "bisonparser.yy"
-                                        { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getCapacity();} }
-#line 2191 "../GenesysParser.cpp"
-    break;
-
-  case 115: // pluginFunction: fNR "(" RESOURCE ")"
-#line 874 "bisonparser.yy"
-                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getNumberBusy();} }
 #line 2197 "../GenesysParser.cpp"
     break;
 
-  case 116: // pluginFunction: fRESSEIZES "(" RESOURCE ")"
-#line 875 "bisonparser.yy"
-                                         { if (!driver.isSyntaxOnly()) { /*\TODO: For now does nothing because needs get Seizes, check with teacher*/} }
+  case 114: // pluginFunction: fMR "(" RESOURCE ")"
+#line 885 "bisonparser.yy"
+                                        { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getCapacity();} }
 #line 2203 "../GenesysParser.cpp"
     break;
 
-  case 117: // pluginFunction: fSTATE "(" RESOURCE ")"
-#line 876 "bisonparser.yy"
-                                         { if (!driver.isSyntaxOnly()) {  yylhs.value.as < obj_t > ().valor = static_cast<int>(((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getResourceState()); } }
+  case 115: // pluginFunction: fNR "(" RESOURCE ")"
+#line 886 "bisonparser.yy"
+                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getNumberBusy();} }
 #line 2209 "../GenesysParser.cpp"
     break;
 
-  case 118: // pluginFunction: fIRF "(" RESOURCE ")"
-#line 877 "bisonparser.yy"
-                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getResourceState() == Resource::ResourceState::FAILED ? 1 : 0; } }
+  case 116: // pluginFunction: fRESSEIZES "(" RESOURCE ")"
+#line 887 "bisonparser.yy"
+                                         { if (!driver.isSyntaxOnly()) { /*\TODO: For now does nothing because needs get Seizes, check with teacher*/} }
 #line 2215 "../GenesysParser.cpp"
     break;
 
+  case 117: // pluginFunction: fSTATE "(" RESOURCE ")"
+#line 888 "bisonparser.yy"
+                                         { if (!driver.isSyntaxOnly()) {  yylhs.value.as < obj_t > ().valor = static_cast<int>(((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getResourceState()); } }
+#line 2221 "../GenesysParser.cpp"
+    break;
+
+  case 118: // pluginFunction: fIRF "(" RESOURCE ")"
+#line 889 "bisonparser.yy"
+                                         { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Resource*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), yystack_[1].value.as < obj_t > ().id))->getResourceState() == Resource::ResourceState::FAILED ? 1 : 0; } }
+#line 2227 "../GenesysParser.cpp"
+    break;
+
   case 119: // pluginFunction: fSETSUM "(" SET ")"
-#line 878 "bisonparser.yy"
+#line 890 "bisonparser.yy"
                               { if (!driver.isSyntaxOnly()) {
                 unsigned int count=0;
                 Resource* res;
@@ -2229,17 +2241,17 @@ namespace yy {
                     }
                 }
                 yylhs.value.as < obj_t > ().valor = count; } }
-#line 2233 "../GenesysParser.cpp"
+#line 2245 "../GenesysParser.cpp"
     break;
 
   case 120: // pluginFunction: fNUMSET "(" SET ")"
-#line 894 "bisonparser.yy"
+#line 906 "bisonparser.yy"
                                 { if (!driver.isSyntaxOnly()) { yylhs.value.as < obj_t > ().valor = ((Set*)driver.getModel()->getDataManager()->getDataDefinition(Util::TypeOf<Set>(),yystack_[1].value.as < obj_t > ().id))->getElementSet()->size(); } }
-#line 2239 "../GenesysParser.cpp"
+#line 2251 "../GenesysParser.cpp"
     break;
 
 
-#line 2243 "../GenesysParser.cpp"
+#line 2255 "../GenesysParser.cpp"
 
             default:
               break;
@@ -2915,19 +2927,19 @@ namespace yy {
   const short
   genesyspp_parser::yyrline_[] =
   {
-       0,   303,   303,   308,   309,   310,   311,   315,   316,   320,
-     321,   325,   326,   327,   331,   332,   336,   337,   338,   339,
-     340,   341,   342,   346,   347,   348,   352,   353,   354,   358,
-     359,   363,   364,   365,   369,   370,   371,   372,   373,   374,
-     379,   383,   390,   391,   395,   396,   400,   401,   406,   407,
-     411,   412,   413,   414,   415,   416,   417,   421,   422,   423,
-     424,   425,   426,   431,   435,   442,   443,   447,   448,   449,
-     450,   451,   452,   453,   454,   455,   456,   460,   479,   498,
-     517,   536,   555,   574,   593,   612,   631,   650,   689,   693,
-     694,   698,   699,   704,   729,   741,   754,   760,   768,   773,
-     783,   790,   797,   804,   816,   824,   829,   837,   847,   850,
-     852,   853,   860,   865,   873,   874,   875,   876,   877,   878,
-     894
+       0,   313,   313,   318,   319,   320,   321,   325,   326,   330,
+     331,   335,   336,   337,   341,   342,   346,   347,   348,   349,
+     350,   351,   352,   356,   357,   358,   362,   363,   364,   368,
+     369,   373,   374,   375,   379,   380,   381,   382,   383,   384,
+     389,   393,   400,   401,   405,   406,   410,   411,   416,   417,
+     421,   422,   423,   424,   425,   426,   427,   431,   432,   433,
+     434,   435,   436,   441,   445,   452,   453,   457,   458,   459,
+     460,   461,   462,   463,   464,   465,   466,   470,   489,   508,
+     527,   546,   565,   584,   603,   622,   641,   660,   699,   703,
+     704,   708,   709,   714,   739,   751,   764,   770,   778,   783,
+     793,   800,   807,   814,   826,   834,   841,   849,   859,   862,
+     864,   865,   872,   877,   885,   886,   887,   888,   889,   890,
+     906
   };
 
   void
@@ -2959,9 +2971,9 @@ namespace yy {
 
 
 } // yy
-#line 2963 "../GenesysParser.cpp"
+#line 2975 "../GenesysParser.cpp"
 
-#line 901 "bisonparser.yy"
+#line 913 "bisonparser.yy"
 
 void
 yy::genesyspp_parser::error (const location_type& l,
