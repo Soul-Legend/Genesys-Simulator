@@ -231,7 +231,7 @@ namespace {
             return;
         }
         for (const DataDefinitionLayoutLink& existing : *links) {
-            if (existing.dataDefinition == link.dataDefinition) {
+            if (existing.dataDefinition == link.dataDefinition && existing.connectionType == link.connectionType) {
                 return;
             }
         }
@@ -353,6 +353,18 @@ namespace {
                     continue;
                 }
                 if (attachmentNameMatchesEditableControl(attachedData.first, descriptor)) {
+                    editableDefinitions->insert(dataDefinition);
+                }
+            }
+        }
+
+        // These entries are explicitly marked editable by the kernel association
+        // contract, including destinations represented as scalar strings in lists.
+        if (auto* editable = component->getOptionalEditableDataDefinitions()) {
+            for (const auto& entry : *editable) {
+                ModelDataDefinition* dataDefinition = entry.second;
+                if (belongsToModelLevel(dataDefinition, hasModelLevelFilter, modelLevelFilter)
+                    && !isStatisticsDataDefinition(dataDefinition)) {
                     editableDefinitions->insert(dataDefinition);
                 }
             }
@@ -543,13 +555,21 @@ namespace {
             const GenesysPropertyDescriptor descriptor = GenesysPropertyIntrospection::describe(control);
             if (descriptor.isModelDataDefinitionReference) {
                 appendReferencedDataDefinition(control->getReferencedModelDataDefinition());
+                // A model-object reference is an association boundary. Its own controls
+                // are visited with that object as the origin, not with this owner.
+                continue;
             }
 
             recursionPath->insert(control);
             if (descriptor.supportsListEditor && descriptor.isClass) {
                 const int itemCount = static_cast<int>(descriptor.choices.size());
                 for (int index = 0; index < itemCount; ++index) {
-                    appendReferencedDataDefinition(control->getListElementModelDataDefinition(index));
+                    if (auto* element = control->getListElementModelDataDefinition(index)) {
+                        appendReferencedDataDefinition(element);
+                        continue;
+                    }
+                    // Inline helper objects (requests, queue selectors, etc.) belong
+                    // to this owner, so keep traversing their controls.
                     collectPropertyReferencedLayoutLinks(
                         control->getChildSimulationControls(index),
                         dataDefinitionMap,
@@ -695,7 +715,7 @@ void GraphicalModelBuilder::recursivalyGenerateGraphicalModelFromModel(ModelComp
                                                                        int* y,
                                                                        int* ymax,
                                                                        int sequenceInLine) {
-    if (!componentBelongsToActiveModelLevel(component)) {
+    if (!componentBelongsToActiveModelLevel(component) || map->find(component) != map->end()) {
         return;
     }
 
@@ -752,23 +772,25 @@ void GraphicalModelBuilder::recursivalyGenerateGraphicalModelFromModel(ModelComp
             }
 
             recursivalyGenerateGraphicalModelFromModel(nextComp, visited, map, x, y, ymax, sequenceInLine);
-            auto destinyIt = map->find(nextComp);
-            if (destinyIt != map->end()) {
-                GraphicalModelComponent* destinyGmc = destinyIt->second;
-                if (connectionMap.first < gmc->getGraphicalOutputPorts().size()
-                    && connectionMap.second->channel.portNumber < destinyGmc->getGraphicalInputPorts().size()) {
-                    _scene->addGraphicalConnection(gmc->getGraphicalOutputPorts().at(connectionMap.first),
-                                                   destinyGmc->getGraphicalInputPorts().at(
-                                                       connectionMap.second->channel.portNumber),
-                                                   connectionMap.first,
-                                                   connectionMap.second->channel.portNumber);
-                }
-            }
 
             *x = xIni;
             *y += deltaY;
             sequenceInLine--;
         }
+        // Visited controls vertices, never whether this logical edge exists.
+        auto destinyIt = map->find(nextComp);
+        if (destinyIt != map->end()) {
+            GraphicalModelComponent* destinyGmc = destinyIt->second;
+            if (connectionMap.first < gmc->getGraphicalOutputPorts().size()
+                && connectionMap.second->channel.portNumber < destinyGmc->getGraphicalInputPorts().size()) {
+                _scene->addGraphicalConnection(gmc->getGraphicalOutputPorts().at(connectionMap.first),
+                                               destinyGmc->getGraphicalInputPorts().at(
+                                                   connectionMap.second->channel.portNumber),
+                                               connectionMap.first,
+                                               connectionMap.second->channel.portNumber);
+            }
+        }
+
     }
 
     *y = yIni;
@@ -1173,11 +1195,11 @@ void GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(Simulator* 
                 gdd,
                 GraphicalDiagramConnection::ConnectionType::ATTACHED};
             if (editable) {
-                upperLinks.append(link);
+                appendUniqueLayoutLink(link, &upperLinks);
             } else if (category == DataDefinitionDisplayCategory::Statistics) {
-                lowerStatisticsLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerStatisticsLinks);
             } else {
-                lowerSharedLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerSharedLinks);
             }
         }
 
@@ -1200,11 +1222,11 @@ void GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(Simulator* 
                 gdd,
                 GraphicalDiagramConnection::ConnectionType::INTERNAL};
             if (editable) {
-                upperLinks.append(link);
+                appendUniqueLayoutLink(link, &upperLinks);
             } else if (category == DataDefinitionDisplayCategory::Statistics) {
-                lowerStatisticsLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerStatisticsLinks);
             } else {
-                lowerSharedLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerSharedLinks);
             }
         }
 
@@ -1277,11 +1299,11 @@ void GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(Simulator* 
             const DataDefinitionLayoutLink link{attachedData.second,
                                                 childGraphicalDefinition,
                                                 GraphicalDiagramConnection::ConnectionType::ATTACHED};
-            childLinks.append(link);
+            appendUniqueLayoutLink(link, &childLinks);
             if (category == DataDefinitionDisplayCategory::Statistics) {
-                lowerStatisticsChildLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerStatisticsChildLinks);
             } else {
-                lowerSharedChildLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerSharedChildLinks);
             }
         }
 
@@ -1298,11 +1320,11 @@ void GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(Simulator* 
             const DataDefinitionLayoutLink link{internalData.second,
                                                 childGraphicalDefinition,
                                                 GraphicalDiagramConnection::ConnectionType::INTERNAL};
-            childLinks.append(link);
+            appendUniqueLayoutLink(link, &childLinks);
             if (category == DataDefinitionDisplayCategory::Statistics) {
-                lowerStatisticsChildLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerStatisticsChildLinks);
             } else {
-                lowerSharedChildLinks.append(link);
+                appendUniqueLayoutLink(link, &lowerSharedChildLinks);
             }
         }
 

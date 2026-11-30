@@ -2,7 +2,7 @@
 document_type: status
 authority: current-state
 owner: project-maintainer
-last_updated: 2026-11-15
+last_updated: 2026-11-19
 update_on: merged-change-or-material-status-change
 status: active
 tracks: 511
@@ -18,7 +18,19 @@ Use it for current branch/checkpoint state, validated baselines, blockers and ne
 
 ## 2. Repository state
 
+- **Branch consolidation checkpoint (2026-11-20):** a local integration
+  worktree based on `82f57c203` cleanly combined the Modal/Network GUI branch
+  (#591), GUI extension dependency resolution (F1), the descendant animation
+  tool slice (F2), and the formal architecture review (#587). Consolidated
+  local validation passed 2329/2329 unit tests, 3/3 smoke tests and the
+  `gui-app` build. This checkpoint is not a remote merge yet; conflicting
+  Read, ContinuousModels, packaging and historical branches remain listed in
+  [`branch consolidation evidence`](history/evidence/2026/11/2026-11-20_branch_consolidation.md).
+
 - Active integration branch: `WorkInProgress`.
+- **Set Queue Property Editor recovery (2026-11-19):** a new MainWindow regression reproduced the maintainer's report: removing one Queue from a two-member Set left the Property Editor empty for subsequent component selections. The cause was a canceled deferred rebuild retaining `_pendingRebuild=true`, compounded by inspector tree refresh clearing a still-valid Set selection. The browser now clears stale rebuild state and delivers the committed edit notification; the inspector preserves the selected DataDefinition by identity when it remains in the current model. The removed Queue remains registered. Focused Qt 28/28, focused ASan/UBSan 2/2, full unit 2,203 active, GUI build and documentation governance passed locally. See [evidence](history/evidence/2026/11/2026-11-19_gui_set_queue_selection_recovery.md).
+- **GUI classroom stabilization (2026-11-19, direct `WorkInProgress` work):** focused Qt widget regressions exposed and fixed a deferred Property Editor callback SIGSEGV, save failures that replaced the previous `.gen` and cleared dirty state, stale hidden-text `.gen` export, failed-open Undo loss, and dirty-state/selection errors when switching models. Ten consecutive property edits produced no temporary model serialization by Linux inotify; three saved/reloaded classroom models each executed ten entities. Focused Qt 13/13, ASan/UBSan 2/2, unit 2,202 active, kernel 2,213 active, smoke 3/3, GUI build, Xvfb startup, manual PDF and documentation governance passed locally. Full human desktop drag/drop and deletion of a referenced Resource were not exercised; classroom release readiness remains unestablished. See [evidence](history/evidence/2026/11/2026-11-19_gui_classroom_stabilization.md).
+- **GUI model validation and property editing (PR #590):** merged to `WorkInProgress` at `09967000173c61337a0515ea7e33aa875e258d6c` from source head `39abc33c77945a897bfc97cf5db7b2fad363729b`. Corrections cover recoverable parser/reference discovery errors on invalid expressions, editable `Variable::InitialValue`, generic editable String expression building without losing inline editing, Set member removal without deleting referenced Resource/Queue definitions, and suppression of temporary disk serialization for hidden SimulLang/C++ views while preserving dirty state. Local final-head validation before integration: `tests-unit` 2,189 passed (+4 disabled, 2 skipped), `tests-kernel-unit` 2,230 passed (+4 disabled, 2 skipped), `tests-smoke` 3/3 and `gui-app` build passed; manual PDF regenerated/validated at 400 pages. Post-merge `WorkInProgress` revalidation: unit 2,189 passed/0 failed, kernel 2,200 passed/0 failed, smoke 3/3, and the portable GUI package build succeeded. Hosted checks passed for manual, package build/lifecycle, smoke, GUI diagnostics, shell/worker/launcher/tools, AI Assistant, Data Analyser and Optimizer. Six final hosted reruns were cancelled before completion (four during dependency installation, kernel at CTest, GUI during dependency installation); local equivalents passed. Save/Save As dialogs were not manually exercised. See [post-merge evidence](history/evidence/2026/11/2026-11-19_gui_property_editor_and_model_validation.md).
 - **Application/plugin naming and version identity (AUTO-APP-004):** merged in PR #585 at `bbb73fae6d83b892515c5dceb849d7a0e6c94eb9`. The three renamed plugin IDs have load-time legacy aliases; the round-trip test passes. Production applications build; `tests-unit` 2,147 and `tests-kernel-unit` 2,158 passed (+4 disabled each), smoke 3/3, and focused Launcher tests 34/34. All 20 hosted checks passed, including GUI/app builds, manuals, Debian package/lifecycle, plugin archive inspection and docs governance. See [execution evidence](history/evidence/2026/11/2026-11-15_minor_application_changes.md).
 - **C++ runtime integration (AUTO-CPP-001):** PR [#576](https://github.com/rlcancian/Genesys-Simulator/pull/576) merged to `WorkInProgress` at `ad62e3d05c18c0022f42ca266ddaad5eb6a6810d` (source head `4f3d2705ece5993ab5f65b7702c3598aaf2d3c80`). Focused dynamic integration tests proved generated C++ executes on entity arrival through `Create → CppForG → Dispose`, changes a real `Entity` attribute, and forwards exactly one entity to Dispose. Local unit/kernel/smoke, GUI/shell/worker/example builds, ASan/UBSan/LSan and all final-head hosted checks passed. Native hook code runs in-process and is not sandboxed. Full details: [validation ledger](history/evidence/2026/11/VALIDATION_LEDGER.md). The existing source-editor backlog item remains limited to property persistence; AUTO-CPP-001 records the separate runtime/compiler scope.
 - **Plugin-specific GUI extraction (HUM-ARCH-006 / AUTO-GUI-004):** E0–E5 implementation and validation are complete on `WiP202611/gui-plugin-specific-extraction` in draft [PR #579](https://github.com/rlcancian/Genesys-Simulator/pull/579). GUI app and `tests-unit` builds passed; CTest passed 2,121 active tests (four disabled), focused renderer tests passed 11/11, and documentation governance passed. The full suite found a Submodel component-drop regression; fix `18a86f434` passed the isolated regression and complete local suite. All hosted checks passed on `288c20e04ee790c8649e14c2c799fbf2978f3ce5`, including unit, kernel, smoke, GUI, integrated-tools, launcher and Debian package/lifecycle. PR remains draft awaiting review; no merge. Residual host specifics: Decide initial semantic-port setup and a Queue drawing-tool placeholder. See [execution plan](reference/GUI_EXTENSIONS_EXTRACTION_PLAN.md) and [closeout evidence](history/evidence/2026/11/2026-11-13_gui_plugin_extraction_closeout.md). Draft #575 remains historical and superseded for execution.
@@ -355,3 +367,45 @@ Next maintainer-selected backend research phase:
 
 The authoritative completed-backend guide remains `reference/MODAL_NETWORK_COMPLETION_PLAN.md`. The next backend research plan is `reference/MODAL_CTMC_BIOCHEMICAL_PLAN.md`.
 Evidence: `history/evidence/2026/09/2026-09-20_modal_backend_gate_closure.md`.
+
+### GUI captions and model inspector — 2026-11-17
+
+Direct maintainer-authorized WorkInProgress update: Label-first captions with
+Name-only fallback, and repair of inspector population/tab-refresh ordering for
+single graphical selection. See
+[bounded validation evidence](history/evidence/2026/11/GUI_CAPTIONS_SELECTION_20261117.md).
+
+### Multiline graphical labels — 2026-11-17
+
+Shared Classic/Organic caption layout wraps Label by bold font metrics, measures
+all lines, and proportionally fits overflow without discarding content or changing
+item geometry. See [validation](history/evidence/2026/11/GUI_LABEL_WRAPPING_20261117.md).
+
+### Optional expression editing — 2026-11-17
+
+Editable ParserExpression strings retain inline commit and optional Build expression
+menu action. Dedicated code editors retain exclusive workflows. Focused Qt regression:
+16/16 PASS; [evidence](history/evidence/2026/11/INLINE_EXPRESSIONS_20261117.md).
+
+### Release runtime abort — 2026-11-17
+
+Over-release now produces a caught runtime diagnostic instead of terminating the
+application via assert. User-model inconsistency remains to diagnose from the
+model file. [Evidence](history/evidence/2026/11/RELEASE_ABORT_20261117.md).
+
+### Direct graphical associations — 2026-11-18
+
+Shared GUI link collection stops at referenced model objects and deduplicates by
+target/type, while recursive object discovery remains intact. Seize/Release Set
+requests show component -> Set -> members; explicit Resource requests survive.
+[Evidence](history/evidence/2026/11/DIRECT_GUI_ASSOCIATIONS_20261118.md).
+
+### Model round-trip and Resource Set requests — 2026-11-18
+
+Direct maintainer-authorized WorkInProgress correction preserves convergent/cyclic
+graphical edges and logical ports, actual visual state, saved colors and final
+connection anchors. Seize string defaults and legacy NUL handling, deferred Set
+member resolution, and bounded shared Seize/Release selection cover demonstrated
+load/runtime failures. The supplied 05 model still needs an explicit Release
+identity policy change; its original file is preserved. See
+[validation and configuration boundary](history/evidence/2026/11/MODEL_ROUNDTRIP_20261118.md).

@@ -16,7 +16,7 @@
 #include "kernel/simulator/SimulationControlAndResponse.h"
 //#include "kernel/simulator/Simulator.h"
 //#include "kernel/simulator/PluginManager.h"
-#include "plugins/data/Logic/Variable.h"
+#include "plugins/data/DiscreteProcessing/Logic/Variable.h"
 
 #include <algorithm>
 #include <cctype>
@@ -390,6 +390,7 @@ void DiffEquations::_saveInstance(PersistenceRecord *fields, bool saveDefaultVal
 }
 
 void DiffEquations::_onDispatchEvent(Entity* entity, unsigned int inputPortNumber) {
+	traceSimulation(this, "DiffEquations invokes compiled differential-equation dispatch", TraceManager::Level::L7_internal);
 	(void)inputPortNumber;
 	traceSimulation(this, "Invoking cpp user code for dispatchEvent");
 	const unsigned int n = _equations->size();

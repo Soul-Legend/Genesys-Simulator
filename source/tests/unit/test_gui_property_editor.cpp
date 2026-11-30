@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 #include <vector>
+#ifdef __linux__
+#include <sys/inotify.h>
+#include <unistd.h>
+#endif
 
 #include "mainwindow.h"
 #include "actions/AddUndoCommand.h"
@@ -18,13 +22,14 @@
 #include "kernel/simulator/PluginManager.h"
 #include "kernel/simulator/Simulator.h"
 #include "kernel/simulator/model/Model.h"
-#include "plugins/components/Logic/Create.h"
-#include "plugins/components/Logic/Assign.h"
-#include "plugins/components/DiscreteProcessing/Seize.h"
-#include "plugins/components/DiscreteProcessing/Release.h"
-#include "plugins/components/DiscreteProcessing/Process.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Create.h"
+#include "plugins/components/DiscreteProcessing/Logic/Assign.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Seize.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Release.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Process.h"
 #include "plugins/components/DiscreteProcessing/auxiliar/SeizableItem.h"
-#include "plugins/components/Logic/Dispose.h"
+#include "plugins/components/DiscreteProcessing/auxiliar/QueueableItem.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Dispose.h"
 #include "plugins/components/AI/AIAssistant.h"
 #include "plugins/components/Continuous/ContinuousSystemComponent.h"
 #include "plugins/components/Continuous/DiffEquations.h"
@@ -40,22 +45,24 @@
 #include "plugins/components/ExternalIntegration/PythonForG.h"
 #include "plugins/components/ExternalIntegration/CppForG.h"
 #include "plugins/components/ExternalIntegration/RSimulator.h"
-#include "plugins/components/Decisions/Search.h"
-#include "plugins/components/Decisions/Decide.h"
-#include "plugins/components/Decisions/Remove.h"
-#include "plugins/components/Transfer/PickStation.h"
-#include "plugins/components/Synchronization/Match.h"
+#include "plugins/components/DiscreteProcessing/Decisions/Search.h"
+#include "plugins/components/DiscreteProcessing/Logic/Decide.h"
+#include "plugins/components/DiscreteProcessing/Decisions/Remove.h"
+#include "plugins/components/DiscreteProcessing/Transfer/PickStation.h"
+#include "plugins/components/DiscreteProcessing/Transfer/Enter.h"
+#include "plugins/components/DiscreteProcessing/Logic/Write.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Match.h"
 #include "plugins/components/ElectronicsSimulation/SPICECircuit.h"
-#include "plugins/components/Synchronization/Signal.h"
-#include "plugins/components/Synchronization/Wait.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Signal.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Wait.h"
 #include "plugins/data/BiochemicalSimulation/BacteriaSignalGrid.h"
 #include "plugins/data/BiochemicalSimulation/BioNetwork.h"
 #include "plugins/data/BiochemicalSimulation/GroProgram.h"
-#include "plugins/data/Synchronization/SignalData.h"
+#include "plugins/data/DiscreteProcessing/Synchronization/SignalData.h"
 #include "plugins/data/DiscreteProcessing/Queue.h"
-#include "plugins/data/DiscreteProcessing/Resource.h"
-#include "plugins/data/DiscreteProcessing/Failure.h"
-#include "plugins/data/Logic/Set.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Resource.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Failure.h"
+#include "plugins/data/DiscreteProcessing/Logic/Set.h"
 #include "plugins/data/AI/AISupport.h"
 #include "plugins/data/Continuous/ODESolver.h"
 #include "plugins/data/ExternalIntegration/CppCompiler.h"
@@ -63,7 +70,8 @@
 #include "plugins/data/ExternalIntegration/RSimulatorRunner.h"
 #include "plugins/data/Template/TemplateDataDefinition.h"
 #include "plugins/data/ModalModel/EFSMNetwork.h"
-#include "plugins/data/Grouping/EntityGroup.h"
+#include "plugins/data/DiscreteProcessing/Grouping/EntityGroup.h"
+#include "plugins/data/DiscreteProcessing/Transfer/Station.h"
 
 #include <functional>
 
@@ -89,6 +97,7 @@
 #include <QString>
 #include <QTabWidget>
 #include <QTimer>
+#include <QTemporaryDir>
 #include <QUndoStack>
 
 namespace {
@@ -267,6 +276,89 @@ void commitTextWithEnter(QLineEdit* lineEdit, const QString& text) {
     drainGuiEvents();
 }
 
+TEST(CreatePropertyEditor, ExposesEditableMaxCreationsExpression) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    Create create(model, "CreateMaxCreationsEditor");
+
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    bindEditableKernelObject(browser, &create);
+
+    QtBrowserItem* maxCreations = findBrowserItemByName(browser.topLevelItems(), QStringLiteral("MaxCreations"));
+    ASSERT_NE(maxCreations, nullptr);
+    browser.setCurrentItem(maxCreations);
+    browser.editItem(maxCreations);
+    drainGuiEvents();
+    QLineEdit* editor = browser.findChild<QLineEdit*>();
+    ASSERT_NE(editor, nullptr);
+    commitTextWithEnter(editor, QStringLiteral("2 + 8"));
+    EXPECT_EQ(create.getMaxCreations(), "2 + 8");
+}
+
+TEST(MainWindowSimulationNavigation, StartAndStepFromModelShowSimulationTraces) {
+    for (const char* slot : {"on_actionSimulationStart_triggered", "on_actionSimulationStep_triggered"}) {
+        MainWindow window;
+        window.show();
+        ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionModelNew_triggered", Qt::DirectConnection));
+        drainGuiEvents();
+        auto* scene = window.myScene();
+        ASSERT_NE(scene, nullptr);
+        auto* simulator = scene->getSimulator();
+        auto* model = simulator->getModelManager()->current();
+        auto* manager = simulator->getPluginManager();
+        auto* create = manager->newInstance<Create>(model, "NavigationCreate");
+        auto* dispose = manager->newInstance<Dispose>(model, "NavigationDispose");
+        auto* entityType = new EntityType(model, "NavigationEntity");
+        ASSERT_NE(create, nullptr);
+        ASSERT_NE(dispose, nullptr);
+        create->setEntityType(entityType);
+        create->setMaxCreations(1);
+        create->setTimeBetweenCreationsExpression("1");
+        create->connectTo(dispose);
+        model->getSimulation()->setReplicationLength(2.0);
+
+        auto* central = window.findChild<QTabWidget*>("tabWidgetCentral");
+        auto* simulationTabs = window.findChild<QTabWidget*>("tabWidgetSimulation");
+        auto* modelTab = window.findChild<QWidget*>("tabCentralModel");
+        auto* simulationTab = window.findChild<QWidget*>("tabCentralSimulation");
+        auto* tracesTab = window.findChild<QWidget*>("tabDebugTraces");
+        ASSERT_NE(central, nullptr);
+        ASSERT_NE(simulationTabs, nullptr);
+        ASSERT_NE(modelTab, nullptr);
+        ASSERT_NE(simulationTab, nullptr);
+        ASSERT_NE(tracesTab, nullptr);
+        central->setCurrentWidget(modelTab);
+        simulationTabs->setCurrentIndex(0);
+        ASSERT_EQ(central->currentWidget(), modelTab);
+
+        ASSERT_TRUE(QMetaObject::invokeMethod(&window, slot, Qt::DirectConnection));
+        drainGuiEvents();
+        EXPECT_EQ(central->currentWidget(), simulationTab) << central->currentWidget()->objectName().toStdString();
+        EXPECT_EQ(simulationTabs->currentWidget(), tracesTab);
+    }
+}
+
+TEST(MainWindowSimulationNavigation, PreservesNonModelNavigation) {
+    MainWindow window;
+    window.show();
+    auto* central = window.findChild<QTabWidget*>("tabWidgetCentral");
+    auto* simulationTabs = window.findChild<QTabWidget*>("tabWidgetSimulation");
+    auto* reportsTab = window.findChild<QWidget*>("tabCentralWidget");
+    ASSERT_NE(central, nullptr);
+    ASSERT_NE(simulationTabs, nullptr);
+    ASSERT_NE(reportsTab, nullptr);
+    central->setCurrentWidget(reportsTab);
+    simulationTabs->setCurrentIndex(1);
+    ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionSimulationStart_triggered", Qt::DirectConnection));
+    drainGuiEvents();
+    EXPECT_EQ(central->currentWidget(), reportsTab);
+    EXPECT_EQ(simulationTabs->currentIndex(), 1);
+}
+
 TEST(EFSMStatePropertyEditor, ExposesAndEditsStateExpressionsAndFinalFlag) {
     Simulator simulator;
     simulator.getPluginManager()->autoInsertPlugins();
@@ -378,6 +470,250 @@ TEST(PropertyEditorLists, MovesSimpleAndObjectListItemsByPosition) {
     selectListItemAction(browser, "Assignments", "Item 0 - Entity.second", "Mover para baixo");
     EXPECT_EQ(assign.getAssignments()->getAtRank(0), first);
     EXPECT_EQ(assign.getAssignments()->getAtRank(1), second);
+}
+
+TEST(PropertyEditorLists, RemovesSetResourceAndQueueReferencesWithoutDeletingMembers) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    auto* resourceSet = new Set(model, "EditableResourceSet");
+    auto* resource0 = new Resource(model, "EditableResource0");
+    auto* resource1 = new Resource(model, "EditableResource1");
+    auto* resource2 = new Resource(model, "EditableResource2");
+    resourceSet->addElementSet(resource0);
+    resourceSet->addElementSet(resource1);
+    resourceSet->addElementSet(resource2);
+
+    auto* queueSet = new Set(model, "EditableQueueSet");
+    auto* queue0 = new Queue(model, "EditableQueue0");
+    auto* queue1 = new Queue(model, "EditableQueue1");
+    auto* queue2 = new Queue(model, "EditableQueue2");
+    queueSet->addElementSet(queue0);
+    queueSet->addElementSet(queue1);
+    queueSet->addElementSet(queue2);
+
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    bindEditableKernelObject(browser, resourceSet);
+    selectListItemAction(browser, "ElementSet", "Item 1 - EditableResource1", "Remover item");
+    ASSERT_EQ(resourceSet->getElementSet()->size(), 2u);
+    EXPECT_EQ(resourceSet->getElementSet()->getAtRank(0), resource0);
+    EXPECT_EQ(resourceSet->getElementSet()->getAtRank(1), resource2);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), "EditableResource1"), resource1);
+
+    // Remove the first member, then the last remaining two members, including the singleton case.
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableResource0", "Remover item");
+    ASSERT_EQ(resourceSet->getElementSet()->size(), 1u);
+    EXPECT_EQ(resourceSet->getElementSet()->getAtRank(0), resource2);
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableResource2", "Remover item");
+    EXPECT_EQ(resourceSet->getElementSet()->size(), 0u);
+    resourceSet->addElementSet(resource1);
+    bindEditableKernelObject(browser, resourceSet);
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableResource1", "Remover item");
+    EXPECT_TRUE(resourceSet->getElementSet()->empty());
+
+    bindEditableKernelObject(browser, queueSet);
+    selectListItemAction(browser, "ElementSet", "Item 1 - EditableQueue1", "Remover item");
+    ASSERT_EQ(queueSet->getElementSet()->size(), 2u);
+    EXPECT_EQ(queueSet->getElementSet()->getAtRank(0), queue0);
+    EXPECT_EQ(queueSet->getElementSet()->getAtRank(1), queue2);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), "EditableQueue1"), queue1);
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableQueue0", "Remover item");
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableQueue2", "Remover item");
+    EXPECT_EQ(queueSet->getElementSet()->size(), 0u);
+    queueSet->addElementSet(queue1);
+    bindEditableKernelObject(browser, queueSet);
+    selectListItemAction(browser, "ElementSet", "Item 0 - EditableQueue1", "Remover item");
+    EXPECT_TRUE(queueSet->getElementSet()->empty());
+
+    auto* roundTripSet = new Set(model, "EditableRoundTripSet");
+    auto* kept = new Resource(model, "EditableRoundTripKept");
+    auto* removed = new Resource(model, "EditableRoundTripRemoved");
+    roundTripSet->addElementSet(kept);
+    roundTripSet->addElementSet(removed);
+    bindEditableKernelObject(browser, roundTripSet);
+    selectListItemAction(browser, "ElementSet", "Item 1 - EditableRoundTripRemoved", "Remover item");
+    ASSERT_EQ(roundTripSet->getElementSet()->size(), 1u);
+
+    QTemporaryDir temporaryDirectory;
+    ASSERT_TRUE(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("set-removal-roundtrip.gen"));
+    ASSERT_TRUE(model->save(path.toStdString()));
+    Simulator restored;
+    restored.getPluginManager()->autoInsertPlugins();
+    Model* loaded = restored.getModelManager()->loadModel(path.toStdString());
+    ASSERT_NE(loaded, nullptr);
+    auto* loadedSet = dynamic_cast<Set*>(loaded->getDataManager()->getDataDefinition(
+        Util::TypeOf<Set>(), "EditableRoundTripSet"));
+    ASSERT_NE(loadedSet, nullptr);
+    ASSERT_EQ(loadedSet->getElementSet()->size(), 1u);
+    EXPECT_EQ(loadedSet->getElementSet()->getAtRank(0)->getName(), "EditableRoundTripKept");
+    EXPECT_NE(loaded->getDataManager()->getDataDefinition(Util::TypeOf<Resource>(), "EditableRoundTripRemoved"), nullptr);
+}
+
+TEST(PropertyEditorLists, RemovingQueueFromSetKeepsMainWindowSelectionEditable) {
+    MainWindow window;
+    window.show();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionModelNew_triggered", Qt::DirectConnection));
+    drainGuiEvents();
+
+    auto* scene = window.myScene();
+    ASSERT_NE(scene, nullptr);
+    auto* simulator = scene->getSimulator();
+    ASSERT_NE(simulator, nullptr);
+    auto* model = simulator->getModelManager()->current();
+    ASSERT_NE(model, nullptr);
+    auto* manager = simulator->getPluginManager();
+    auto* set = manager->newInstance<Set>(model, "SelectionQueueSet");
+    auto* first = manager->newInstance<Queue>(model, "SelectionQueueFirst");
+    auto* second = manager->newInstance<Queue>(model, "SelectionQueueSecond");
+    auto* create = manager->newInstance<Create>(model, "SelectionCreate");
+    auto* seize = manager->newInstance<Seize>(model, "SelectionSeize");
+    ASSERT_NE(set, nullptr);
+    ASSERT_NE(first, nullptr);
+    ASSERT_NE(second, nullptr);
+    ASSERT_NE(create, nullptr);
+    ASSERT_NE(seize, nullptr);
+    set->addElementSet(first);
+    set->addElementSet(second);
+    seize->setQueueableItem(new QueueableItem(set, QueueableItem::QueueableType::SET));
+
+    auto* graphicalCreate = scene->addGraphicalModelComponent(
+        manager->find("Create"), create, QPointF(350, 100));
+    ASSERT_NE(graphicalCreate, nullptr);
+    ASSERT_NE(scene->addGraphicalModelComponent(
+        manager->find("Seize"), seize, QPointF(600, 100)), nullptr);
+    auto* browser = window.findChild<ObjectPropertyBrowser*>("treeViewPropertyEditor");
+    ASSERT_NE(browser, nullptr);
+
+    // Select the Set through the real inspector. Rebuilding that tree after a
+    // list edit is part of the reported failure, unlike a standalone browser.
+    auto* modelTabs = window.findChild<QTabWidget*>("tabWidgetModel");
+    auto* definitions = window.findChild<QTreeWidget*>("treeWidgetDataDefnitions");
+    ASSERT_NE(modelTabs, nullptr);
+    ASSERT_NE(definitions, nullptr);
+    modelTabs->setCurrentWidget(window.findChild<QWidget*>("tabModelComponents"));
+    modelTabs->setCurrentWidget(window.findChild<QWidget*>("tabModelDataDefinitions"));
+    drainGuiEvents();
+    QTreeWidgetItem* setItem = nullptr;
+    std::function<void(QTreeWidgetItem*)> findSet = [&](QTreeWidgetItem* item) {
+        if (item == nullptr || setItem != nullptr) return;
+        if (item->data(0, Qt::UserRole).value<quintptr>() == reinterpret_cast<quintptr>(set)) {
+            setItem = item;
+            return;
+        }
+        for (int i = 0; i < item->childCount(); ++i) findSet(item->child(i));
+    };
+    for (int i = 0; i < definitions->topLevelItemCount(); ++i) findSet(definitions->topLevelItem(i));
+    ASSERT_NE(setItem, nullptr);
+    definitions->setCurrentItem(setItem);
+    drainGuiEvents();
+    ASSERT_NE(findBrowserItemByName(browser->topLevelItems(), "ElementSet"), nullptr);
+    selectListItemAction(*browser, "ElementSet", "Item 0 - SelectionQueueFirst", "Remover item");
+    ASSERT_EQ(set->getElementSet()->size(), 1u);
+    EXPECT_EQ(set->getElementSet()->getAtRank(0), second);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), "SelectionQueueFirst"), first);
+    EXPECT_NE(findBrowserItemByName(browser->topLevelItems(), "ElementSet"), nullptr);
+
+    scene->clearSelection();
+    graphicalCreate->setSelected(true);
+    drainGuiEvents();
+    EXPECT_FALSE(browser->isCommitPipelineBusy());
+    auto* firstCreationItem = findBrowserItemByName(browser->topLevelItems(), "FirstCreation");
+    ASSERT_NE(firstCreationItem, nullptr);
+    browser->setCurrentItem(firstCreationItem);
+    browser->editItem(firstCreationItem);
+    drainGuiEvents();
+    auto* firstCreationEditor = browser->findChild<QDoubleSpinBox*>();
+    ASSERT_NE(firstCreationEditor, nullptr);
+    commitTextWithEnter(firstCreationEditor->findChild<QLineEdit*>(), QStringLiteral("3"));
+    drainGuiEvents();
+    EXPECT_DOUBLE_EQ(create->getFirstCreation(), 3.0);
+
+    scene->clearSelection();
+    graphicalCreate->setSelected(true);
+    drainGuiEvents();
+    EXPECT_NE(findBrowserItemByName(browser->topLevelItems(), "FirstCreation"), nullptr);
+}
+
+TEST(PropertyEditorDynamicEnabled, NestedQueueableItemIndexTracksSetReference) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    auto* set = new Set(model, "DynamicQueueSet");
+    Seize seize(model, "DynamicSeize");
+    seize.setQueueableItem(new QueueableItem(model, ""));
+
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    bindEditableKernelObject(browser, &seize);
+
+    QtBrowserItem* queueableItem = findBrowserItemByName(
+        browser.topLevelItems(), QStringLiteral("QueueableItem"));
+    ASSERT_NE(queueableItem, nullptr);
+    browser.setExpanded(queueableItem, true);
+    drainGuiEvents();
+
+    QtBrowserItem* index = findBrowserItemByName(
+        queueableItem->children(), QStringLiteral("Index"));
+    ASSERT_NE(index, nullptr);
+    EXPECT_FALSE(index->property()->isEnabled());
+
+    seize.getQueueableItem()->setSet(set);
+    browser.objectUpdated();
+    drainGuiEvents();
+    queueableItem = findBrowserItemByName(
+        browser.topLevelItems(), QStringLiteral("QueueableItem"));
+    ASSERT_NE(queueableItem, nullptr);
+    browser.setExpanded(queueableItem, true);
+    index = findBrowserItemByName(queueableItem->children(), QStringLiteral("Index"));
+    ASSERT_NE(index, nullptr);
+    EXPECT_TRUE(index->property()->isEnabled());
+
+    seize.getQueueableItem()->setSet(nullptr);
+    browser.objectUpdated();
+    drainGuiEvents();
+    queueableItem = findBrowserItemByName(
+        browser.topLevelItems(), QStringLiteral("QueueableItem"));
+    ASSERT_NE(queueableItem, nullptr);
+    browser.setExpanded(queueableItem, true);
+    index = findBrowserItemByName(queueableItem->children(), QStringLiteral("Index"));
+    ASSERT_NE(index, nullptr);
+    EXPECT_FALSE(index->property()->isEnabled());
+}
+
+TEST(PropertyEditorLists, WriteElementsAreExposedAsEditableSimulationControl) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    Write write(model, "WriteElementsProperty");
+    SimulationControl* elementsControl = nullptr;
+    for (SimulationControl* control : *write.getSimulationControls()->list()) {
+        if (control != nullptr && control->getName() == "WriteElements") {
+            elementsControl = control;
+            break;
+        }
+    }
+    ASSERT_NE(elementsControl, nullptr);
+    EXPECT_TRUE(elementsControl->getIsList());
+    EXPECT_TRUE(elementsControl->supportsListEditor());
+    EXPECT_TRUE(elementsControl->supportsPositionalListEditing());
+
+    ASSERT_TRUE(elementsControl->createNewListElement("literal"));
+    ASSERT_TRUE(elementsControl->createNewListElement("@Entity.Priority"));
+    ASSERT_EQ(elementsControl->getStrValues()->size(), 2u);
+    elementsControl->replaceListValueAt(0, "updated");
+    elementsControl->setValue("@Entity.Priority", true);
+    ASSERT_EQ(elementsControl->getStrValues()->size(), 1u);
+    EXPECT_EQ(elementsControl->getStrValues()->getAtRank(0), "updated");
 }
 
 TEST(PropertyEditorLists, ListItemActionsRespectBoundariesAndReadOnly) {
@@ -1587,6 +1923,114 @@ TEST(PropertyEditorModelDataReference, SearchSelectsEntityGroupWithoutChangingSe
     EXPECT_EQ(component.getSearchInType(), Search::SearchInType::ENTITYGROUP);
 }
 
+TEST(PropertyEditorAssignment, DestinationIsAttributeCheckboxCanToggleBothWays) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    Assign assign(model, "AssignmentBooleanEditor");
+    auto* assignment = new Assignment("Entity.booleanDestination", "1", true);
+    assign.addAssignment(assignment);
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    bindEditableKernelObject(browser, &assign);
+    for (bool value : {false, true, false, true}) {
+        QtBrowserItem* item = findBrowserItemByName(browser.topLevelItems(), QStringLiteral("DestinationIsAttribute"));
+        ASSERT_NE(item, nullptr);
+        auto* property = dynamic_cast<QtVariantProperty*>(item->property());
+        ASSERT_NE(property, nullptr);
+        property->setValue(value);
+        drainGuiEvents();
+        EXPECT_EQ(assignment->isAttributeNotVariable(), value);
+    }
+    for (bool expected : {false, true}) {
+        QtBrowserItem* item = findBrowserItemByName(browser.topLevelItems(), QStringLiteral("DestinationIsAttribute"));
+        ASSERT_NE(item, nullptr);
+        browser.setCurrentItem(item);
+        browser.editItem(item);
+        drainGuiEvents();
+        QCheckBox* checkBox = browser.findChild<QCheckBox*>();
+        ASSERT_NE(checkBox, nullptr);
+        checkBox->click();
+        drainGuiEvents();
+        EXPECT_EQ(assignment->isAttributeNotVariable(), expected);
+    }
+}
+
+TEST(PropertyEditorModelDataReference, SearchAndRemoveQueueCanBeClearedWithoutRecreation) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    auto* queue = new Queue(model, "DecisionQueueEditor");
+    Search search(model, "SearchQueueEditor");
+    Remove remove(model, "RemoveQueueEditor");
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    for (auto* component : {static_cast<ModelComponent*>(&search), static_cast<ModelComponent*>(&remove)}) {
+        bindEditableKernelObject(browser, component);
+        const QString propertyName = component == &search ? QStringLiteral("SearchIn") : QStringLiteral("RemoveFrom");
+        QtBrowserItem* item = findBrowserItemByName(browser.topLevelItems(), propertyName);
+        ASSERT_NE(item, nullptr);
+        browser.setCurrentItem(item);
+        browser.editItem(item);
+        drainGuiEvents();
+        QComboBox* selector = browser.findChild<QComboBox*>();
+        ASSERT_NE(selector, nullptr);
+        const int queueIndex = selector->findText(QString::fromStdString(queue->getName()));
+        ASSERT_GE(queueIndex, 0);
+        selector->setCurrentIndex(queueIndex);
+        drainGuiEvents();
+        EXPECT_EQ(component == &search ? search.getSearchIn() : remove.getRemoveFrom(), queue);
+        bindEditableKernelObject(browser, component);
+        item = findBrowserItemByName(browser.topLevelItems(), propertyName);
+        ASSERT_NE(item, nullptr);
+        browser.setCurrentItem(item);
+        browser.editItem(item);
+        drainGuiEvents();
+        selector = browser.findChild<QComboBox*>();
+        ASSERT_NE(selector, nullptr);
+        const int clearIndex = selector->findText(QStringLiteral("Remover referência"));
+        ASSERT_GE(clearIndex, 0);
+        selector->setCurrentIndex(clearIndex);
+        drainGuiEvents();
+        EXPECT_EQ(component == &search ? search.getSearchIn() : remove.getRemoveFrom(), nullptr);
+        EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), queue->getName()), queue);
+    }
+}
+
+TEST(PropertyEditorModelDataReference, SearchAndRemoveCreateQueueOnlyWhenRequested) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    Search search(model, "ExplicitSearchQueue");
+    Remove remove(model, "ExplicitRemoveQueue");
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    for (auto* component : {static_cast<ModelComponent*>(&search), static_cast<ModelComponent*>(&remove)}) {
+        bindEditableKernelObject(browser, component);
+        const QString propertyName = component == &search ? QStringLiteral("SearchIn") : QStringLiteral("RemoveFrom");
+        QtBrowserItem* item = findBrowserItemByName(browser.topLevelItems(), propertyName);
+        ASSERT_NE(item, nullptr);
+        browser.setCurrentItem(item);
+        browser.editItem(item);
+        drainGuiEvents();
+        QComboBox* selector = browser.findChild<QComboBox*>();
+        ASSERT_NE(selector, nullptr);
+        const int createIndex = selector->findText(QStringLiteral("Criar novo Queue"));
+        ASSERT_GE(createIndex, 0);
+        const std::size_t before = model->getDataManager()->getDataDefinitionList(Util::TypeOf<Queue>())->size();
+        selector->setCurrentIndex(createIndex);
+        drainGuiEvents();
+        EXPECT_EQ(model->getDataManager()->getDataDefinitionList(Util::TypeOf<Queue>())->size(), before + 1);
+        EXPECT_NE(component == &search ? search.getSearchIn() : remove.getRemoveFrom(), nullptr);
+    }
+}
+
 TEST(PropertyEditorModelDataReference, RemoveSelectsEntityGroupWithoutChangingRemoveMode) {
     Simulator simulator;
     simulator.getPluginManager()->autoInsertPlugins();
@@ -1648,6 +2092,34 @@ TEST(PropertyEditorModelDataReference, SearchAndRemoveRestoreSharedEntityGroupRe
     EXPECT_EQ(loadedRemove->getRemoveFrom(), loadedGroup);
     EXPECT_EQ(loadedSearch->getSearchInType(), Search::SearchInType::ENTITYGROUP);
     EXPECT_EQ(loadedRemove->getRemoveFromType(), Remove::RemoveFromType::ENTITYGROUP);
+    QFile::remove(path);
+}
+
+TEST(PropertyEditorModelDataReference, SearchAndRemoveRoundTripPreservesClearedQueueReference) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    auto* queue = new Queue(model, "RoundTripDecisionQueue");
+    auto* search = new Search(model, "ClearedSearch");
+    auto* remove = new Remove(model, "SharedQueueRemove");
+    search->setSearchIn(queue);
+    remove->setRemoveFrom(queue);
+    search->setSearchIn(nullptr);
+    const QString path = QStringLiteral("/tmp/genesys_search_remove_cleared_queue_roundtrip.gen");
+    QFile::remove(path);
+    ASSERT_TRUE(model->save(path.toStdString()));
+    Model* loaded = simulator.getModelManager()->loadModel(path.toStdString());
+    ASSERT_NE(loaded, nullptr);
+    auto* loadedQueue = dynamic_cast<Queue*>(loaded->getDataManager()->getDataDefinition(
+        Util::TypeOf<Queue>(), "RoundTripDecisionQueue"));
+    auto* loadedSearch = dynamic_cast<Search*>(loaded->getComponentManager()->find("ClearedSearch"));
+    auto* loadedRemove = dynamic_cast<Remove*>(loaded->getComponentManager()->find("SharedQueueRemove"));
+    ASSERT_NE(loadedQueue, nullptr);
+    ASSERT_NE(loadedSearch, nullptr);
+    ASSERT_NE(loadedRemove, nullptr);
+    EXPECT_EQ(loadedSearch->getSearchIn(), nullptr);
+    EXPECT_EQ(loadedRemove->getRemoveFrom(), loadedQueue);
     QFile::remove(path);
 }
 
@@ -1921,6 +2393,56 @@ TEST(PropertyEditorModelDataReference, WaitAndSignalSelectTheSameSignalData) {
     selectSharedSignalData(&signal);
 }
 
+TEST(PropertyEditorModelDataReference, EnterStationSelectorSwitchesAndRemovesReferenceWithoutDeletingStation) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    auto* stationA = new Station(model, "EnterSelectorStationA");
+    auto* stationB = new Station(model, "EnterSelectorStationB");
+    model->getDataManager()->insert(stationA);
+    model->getDataManager()->insert(stationB);
+
+    Enter enter(model, "EnterStationSelector");
+    enter.setStation(stationA);
+    ModelDataDefinition::CreateInternalData(&enter);
+    ObjectPropertyBrowser browser;
+    browser.resize(640, 480);
+    browser.show();
+    bindEditableKernelObject(browser, &enter);
+    QtBrowserItem* item = findBrowserItemByName(browser.topLevelItems(), QStringLiteral("Station"));
+    ASSERT_NE(item, nullptr);
+    browser.setCurrentItem(item);
+    browser.editItem(item);
+    drainGuiEvents();
+    QComboBox* selector = browser.findChild<QComboBox*>();
+    ASSERT_NE(selector, nullptr);
+    const int stationBIndex = selector->findText(QStringLiteral("EnterSelectorStationB"));
+    ASSERT_GE(stationBIndex, 0);
+    EXPECT_GE(selector->findText(QStringLiteral("Criar novo Station")), 0);
+    selector->setCurrentIndex(stationBIndex);
+    drainGuiEvents();
+    EXPECT_EQ(enter.getStation(), stationB);
+    EXPECT_EQ(stationA->getEnterIntoStationComponent(), nullptr);
+    EXPECT_EQ(stationB->getEnterIntoStationComponent(), &enter);
+
+    item = findBrowserItemByName(browser.topLevelItems(), QStringLiteral("Station"));
+    ASSERT_NE(item, nullptr);
+    browser.setCurrentItem(item);
+    browser.editItem(item);
+    drainGuiEvents();
+    selector = browser.findChild<QComboBox*>();
+    ASSERT_NE(selector, nullptr);
+    const int removeIndex = selector->findText(QStringLiteral("Remover referência"));
+    ASSERT_GE(removeIndex, 0);
+    selector->setCurrentIndex(removeIndex);
+    drainGuiEvents();
+    EXPECT_EQ(enter.getStation(), nullptr);
+    EXPECT_EQ(stationB->getEnterIntoStationComponent(), nullptr);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Station>(), stationA->getName()), stationA);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Station>(), stationB->getName()), stationB);
+}
+
 TEST(PropertyEditorModelDataReference, WaitQueueSelectorRetainsAllChoicesAndSwitchesByIdentity) {
     Simulator simulator;
     simulator.getPluginManager()->autoInsertPlugins();
@@ -1951,7 +2473,7 @@ TEST(PropertyEditorModelDataReference, WaitQueueSelectorRetainsAllChoicesAndSwit
         ASSERT_GE(bIndex, 0);
         EXPECT_GE(selector->findText(QStringLiteral("Criar novo Queue")), 0);
         EXPECT_EQ(selector->findText(QStringLiteral("Selecionar Queue e Editar")), -1);
-        EXPECT_EQ(selector->findText(QStringLiteral("Remover Queue")), -1);
+        EXPECT_GE(selector->findText(QStringLiteral("Remover referência")), 0);
         selector->setCurrentIndex(bIndex);
         drainGuiEvents();
         EXPECT_EQ(wait.getQueue(), queueB);
@@ -2073,6 +2595,7 @@ TEST(PropertyEditorDoubleCommit, PortugueseLocaleCommitsAllBiochemicalDoubleCont
 
     BioNetwork* network = manager->newInstance<BioNetwork>(model, "BioNetwork_PropertyEditor");
     ASSERT_NE(network, nullptr);
+    network->setStepSize(0.4);
     BacteriaSignalGrid* grid =
         manager->newInstance<BacteriaSignalGrid>(model, "SignalGrid_PropertyEditor");
     ASSERT_NE(grid, nullptr);
@@ -2094,8 +2617,8 @@ TEST(PropertyEditorDoubleCommit, PortugueseLocaleCommitsAllBiochemicalDoubleCont
             return getter();
         }
         commitTextWithEnter(spinBox->findChild<QLineEdit*>(), localizedText);
-        EXPECT_EQ(modelChangedCount, countBefore + 1);
         drainGuiEvents();
+        EXPECT_EQ(modelChangedCount, countBefore + 1);
         return getter();
     };
 
@@ -2117,8 +2640,8 @@ TEST(PropertyEditorDoubleCommit, PortugueseLocaleCommitsAllBiochemicalDoubleCont
             return getter();
         }
         commitTextWithEnter(spinBox->findChild<QLineEdit*>(), localizedText);
-        EXPECT_EQ(modelChangedCount, countBefore + 1);
         drainGuiEvents();
+        EXPECT_EQ(modelChangedCount, countBefore + 1);
         return getter();
     };
 
@@ -2432,7 +2955,7 @@ TEST(ModelLanguageSynchronizerRegression, RefreshIsSignalSafeCommentFilteredAndK
 }
 
 
-TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTextView) {
+TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsDoNotSerializeHiddenTextViews) {
     MainWindow window;
     window.resize(900, 700);
     window.show();
@@ -2455,7 +2978,11 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
 
     QTabWidget* modelTabs = window.findChild<QTabWidget*>(QStringLiteral("tabWidgetModel"));
     ASSERT_NE(modelTabs, nullptr);
-    modelTabs->setCurrentIndex(0);
+    ASSERT_FALSE(modelTabs->isTabVisible(0));
+    ASSERT_FALSE(modelTabs->isTabVisible(1));
+    ASSERT_TRUE(modelTabs->isTabVisible(3));
+    ASSERT_TRUE(modelTabs->isTabVisible(4));
+    const QString unchangedText = window.findChild<QPlainTextEdit*>(QStringLiteral("TextCodeEditor"))->toPlainText();
     drainGuiEvents();
 
     QPlainTextEdit* editor =
@@ -2472,7 +2999,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
         GraphicalModelEvent::EventObjectType::DATADEFINITION,
         nullptr);
     drainGuiEvents();
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("GroProgram_SceneSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     model->getDataManager()->remove(program);
     scene->notifyGraphicalModelChange(
@@ -2480,7 +3007,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
         GraphicalModelEvent::EventObjectType::DATADEFINITION,
         nullptr);
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(QStringLiteral("GroProgram_SceneSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
     delete program;
 
     Create* source = manager->newInstance<Create>(model, "Create_SceneSync");
@@ -2493,8 +3020,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
         GraphicalModelEvent::EventObjectType::COMPONENT,
         nullptr);
     drainGuiEvents();
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Create_SceneSync")));
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Dispose_SceneSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     source->getConnectionManager()->insert(destination);
     scene->notifyGraphicalModelChange(
@@ -2504,7 +3030,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
     drainGuiEvents();
     const QString destinationId =
         QStringLiteral("nextId=") + QString::number(destination->getId());
-    EXPECT_TRUE(editor->toPlainText().contains(destinationId));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     source->getConnectionManager()->removeAtPort(0);
     scene->notifyGraphicalModelChange(
@@ -2512,7 +3038,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
         GraphicalModelEvent::EventObjectType::CONNECTION,
         nullptr);
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(destinationId));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     model->getComponentManager()->remove(source);
     scene->notifyGraphicalModelChange(
@@ -2520,7 +3046,7 @@ TEST(ModelLanguageSynchronizerRegression, SemanticSceneEventsRefreshMainWindowTe
         GraphicalModelEvent::EventObjectType::COMPONENT,
         nullptr);
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(QStringLiteral("Create_SceneSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
     delete source;
 }
 
@@ -2559,6 +3085,95 @@ TEST(ModelLanguageSynchronizerRegression, VisualOnlySceneEventPreservesManualTex
     drainGuiEvents();
 
     EXPECT_EQ(editor->toPlainText(), manualText);
+}
+
+TEST(MainWindowPropertyChanges, MarkDocumentDirtyWithoutRefreshingOrSavingTextViews) {
+    MainWindow window;
+    window.resize(900, 700);
+    window.show();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionModelNew_triggered", Qt::DirectConnection));
+    drainGuiEvents();
+
+    ModelGraphicsScene* scene = window.myScene();
+    ASSERT_NE(scene, nullptr);
+    Simulator* simulator = scene->getSimulator();
+    ASSERT_NE(simulator, nullptr);
+    PluginManager* manager = simulator->getPluginManager();
+    manager->autoInsertPlugins();
+    Model* model = simulator->getModelManager()->current();
+    ASSERT_NE(model, nullptr);
+
+    QTabWidget* modelTabs = window.findChild<QTabWidget*>(QStringLiteral("tabWidgetModel"));
+    ASSERT_NE(modelTabs, nullptr);
+    ASSERT_FALSE(modelTabs->isTabVisible(0));
+    ASSERT_FALSE(modelTabs->isTabVisible(1));
+    ASSERT_TRUE(modelTabs->isTabVisible(3));
+    ASSERT_TRUE(modelTabs->isTabVisible(4));
+
+    auto* create = manager->newInstance<Create>(model, "PropertyDirtyCreate");
+    ASSERT_NE(create, nullptr);
+    ObjectPropertyBrowser* browser = window.findChild<ObjectPropertyBrowser*>(QStringLiteral("treeViewPropertyEditor"));
+    ASSERT_NE(browser, nullptr);
+    bindEditableKernelObject(*browser, create);
+
+    QTemporaryDir temporaryDirectory;
+    ASSERT_TRUE(temporaryDirectory.isValid());
+    const QString path = temporaryDirectory.filePath(QStringLiteral("property-edit-baseline.gen"));
+    ASSERT_TRUE(model->save(path.toStdString()));
+    QFile baselineFile(path);
+    ASSERT_TRUE(baselineFile.open(QIODevice::ReadOnly));
+    const QByteArray baseline = baselineFile.readAll();
+    baselineFile.close();
+    QPlainTextEdit* textEditor = window.findChild<QPlainTextEdit*>(QStringLiteral("TextCodeEditor"));
+    ASSERT_NE(textEditor, nullptr);
+    const QString oldText = textEditor->toPlainText();
+
+#ifdef __linux__
+    const int notificationFd = inotify_init1(IN_NONBLOCK | IN_CLOEXEC);
+    ASSERT_GE(notificationFd, 0);
+    struct CloseNotifications { int fd; ~CloseNotifications() { ::close(fd); } } cleanup{notificationFd};
+    ASSERT_GE(inotify_add_watch(notificationFd, QDir::tempPath().toLocal8Bit().constData(), IN_CREATE | IN_CLOSE_WRITE), 0);
+#endif
+    for (int value = 7; value < 17; ++value) {
+        bindEditableKernelObject(*browser, create);
+        QtBrowserItem* maxCreations = findBrowserItemByName(browser->topLevelItems(), QStringLiteral("MaxCreations"));
+        ASSERT_NE(maxCreations, nullptr);
+        browser->setCurrentItem(maxCreations);
+        browser->editItem(maxCreations);
+        drainGuiEvents();
+        QLineEdit* editor = browser->findChild<QLineEdit*>();
+        ASSERT_NE(editor, nullptr);
+        commitTextWithEnter(editor, QString::number(value));
+        EXPECT_EQ(create->getMaxCreations(), std::to_string(value));
+    }
+#ifdef __linux__
+    alignas(inotify_event) char notifications[16384];
+    for (ssize_t count; (count = ::read(notificationFd, notifications, sizeof(notifications))) > 0;) {
+        for (ssize_t offset = 0; offset < count;) {
+            const auto* event = reinterpret_cast<const inotify_event*>(notifications + offset);
+            if (event->len != 0) {
+                EXPECT_FALSE(QString::fromLocal8Bit(event->name).startsWith("genesys-model-"))
+                    << "Ordinary edits must not create transient serialized model files";
+            }
+            offset += sizeof(inotify_event) + event->len;
+        }
+    }
+#endif
+    EXPECT_TRUE(window.graphicalModelHasChanged());
+    EXPECT_EQ(textEditor->toPlainText(), oldText);
+    QFile afterEditFile(path);
+    ASSERT_TRUE(afterEditFile.open(QIODevice::ReadOnly));
+    EXPECT_EQ(afterEditFile.readAll(), baseline)
+        << "A property edit must not persist the existing model file";
+
+    ASSERT_TRUE(model->save(path.toStdString()));
+    Simulator restored;
+    restored.getPluginManager()->autoInsertPlugins();
+    Model* loaded = restored.getModelManager()->loadModel(path.toStdString());
+    ASSERT_NE(loaded, nullptr);
+    auto* loadedCreate = dynamic_cast<Create*>(loaded->getComponentManager()->find("PropertyDirtyCreate"));
+    ASSERT_NE(loadedCreate, nullptr);
+    EXPECT_EQ(loadedCreate->getMaxCreations(), "16");
 }
 
 TEST(ModelLanguageSynchronizerRegression, ModelTabsKeepManualTextIsolated) {
@@ -2607,7 +3222,7 @@ TEST(ModelLanguageSynchronizerRegression, ModelTabsKeepManualTextIsolated) {
     EXPECT_EQ(editor->toPlainText(), secondText);
 }
 
-TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoRefreshTextView) {
+TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoLeaveHiddenTextViewsUntouched) {
     MainWindow window;
     window.resize(900, 700);
     window.show();
@@ -2633,12 +3248,14 @@ TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoRefreshT
 
     QTabWidget* modelTabs = window.findChild<QTabWidget*>(QStringLiteral("tabWidgetModel"));
     ASSERT_NE(modelTabs, nullptr);
-    modelTabs->setCurrentIndex(0);
+    ASSERT_FALSE(modelTabs->isTabVisible(0));
+    ASSERT_FALSE(modelTabs->isTabVisible(1));
     drainGuiEvents();
 
     QPlainTextEdit* editor =
         window.findChild<QPlainTextEdit*>(QStringLiteral("TextCodeEditor"));
     ASSERT_NE(editor, nullptr);
+    const QString unchangedText = editor->toPlainText();
 
     Create* source = manager->newInstance<Create>(model, "Create_UndoSync");
     Dispose* destination = manager->newInstance<Dispose>(model, "Dispose_UndoSync");
@@ -2658,16 +3275,16 @@ TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoRefreshT
     ASSERT_NE(graphicalDestination, nullptr);
     drainGuiEvents();
 
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Create_UndoSync")));
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Dispose_UndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->undo();
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(QStringLiteral("Dispose_UndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->redo();
     drainGuiEvents();
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Dispose_UndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     const QList<GraphicalComponentPort*> sourcePorts = graphicalSource->getGraphicalOutputPorts();
     const QList<GraphicalComponentPort*> destinationPorts = graphicalDestination->getGraphicalInputPorts();
@@ -2681,17 +3298,17 @@ TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoRefreshT
     const QString destinationId =
         QStringLiteral("nextId=") + QString::number(destination->getId());
     EXPECT_EQ(source->getConnectionManager()->size(), 1u);
-    EXPECT_TRUE(editor->toPlainText().contains(destinationId));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->undo();
     drainGuiEvents();
     EXPECT_EQ(source->getConnectionManager()->size(), 0u);
-    EXPECT_FALSE(editor->toPlainText().contains(destinationId));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->redo();
     drainGuiEvents();
     EXPECT_EQ(source->getConnectionManager()->size(), 1u);
-    EXPECT_TRUE(editor->toPlainText().contains(destinationId));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     Create* deleted = manager->newInstance<Create>(model, "Create_DeleteUndoSync");
     ASSERT_NE(deleted, nullptr);
@@ -2701,19 +3318,111 @@ TEST(ModelLanguageSynchronizerRegression, ComponentAndConnectionUndoRedoRefreshT
         scene->addGraphicalModelComponent(deletedPlugin, deleted, QPointF(120.0, 320.0), Qt::blue, true);
     ASSERT_NE(graphicalDeleted, nullptr);
     drainGuiEvents();
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Create_DeleteUndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     QList<QGraphicsItem*> deleteItems;
     deleteItems.append(graphicalDeleted);
     undoStack->push(new DeleteUndoCommand(deleteItems, scene));
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(QStringLiteral("Create_DeleteUndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->undo();
     drainGuiEvents();
-    EXPECT_TRUE(editor->toPlainText().contains(QStringLiteral("Create_DeleteUndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
 
     undoStack->redo();
     drainGuiEvents();
-    EXPECT_FALSE(editor->toPlainText().contains(QStringLiteral("Create_DeleteUndoSync")));
+    EXPECT_EQ(editor->toPlainText(), unchangedText);
+}
+
+TEST(ModelInspectorSelectionRegression, PopulatesHiddenTreesAndKeepsSelectionAcrossTabs) {
+    MainWindow window;
+    window.show();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionModelNew_triggered", Qt::DirectConnection));
+    drainGuiEvents();
+    auto* scene = window.myScene();
+    auto* simulator = scene->getSimulator();
+    auto* model = simulator->getModelManager()->current();
+    auto* manager = simulator->getPluginManager();
+    auto* component = manager->newInstance<Create>(model, "InspectorCreate");
+    auto* data = manager->newInstance<Resource>(model, "InspectorResource");
+    auto* gc = scene->addGraphicalModelComponent(manager->find("Create"), component, QPointF(100,100));
+    auto* gd = new GraphicalModelDataDefinition(manager->find("Resource"), data, QPointF(350,100));
+    scene->addItem(gd);
+    auto* tabs = window.findChild<QTabWidget*>("tabWidgetModel");
+    auto* central = window.findChild<QTabWidget*>("tabWidgetCentral");
+    auto* components = window.findChild<QTreeWidget*>("treeWidgetComponents");
+    auto* definitions = window.findChild<QTreeWidget*>("treeWidgetDataDefnitions");
+    ASSERT_NE(components, nullptr);
+    ASSERT_NE(definitions, nullptr);
+    for (int round = 0; round < 3; ++round) {
+        scene->clearSelection();
+        tabs->setCurrentIndex(4);
+        central->setCurrentIndex(1);
+        components->clear();
+        definitions->clear();
+        gc->setSelected(true);
+        drainGuiEvents();
+        EXPECT_EQ(tabs->currentWidget()->objectName(), "tabModelComponents");
+        ASSERT_NE(components->currentItem(), nullptr);
+        EXPECT_EQ(components->currentItem()->data(0, Qt::UserRole).value<quintptr>(), reinterpret_cast<quintptr>(component));
+        EXPECT_TRUE(gc->isSelected());
+        scene->clearSelection();
+        gd = new GraphicalModelDataDefinition(manager->find("Resource"), data, QPointF(350,100));
+        scene->addItem(gd);
+        gd->setSelected(true);
+        drainGuiEvents();
+        EXPECT_EQ(tabs->currentWidget()->objectName(), "tabModelDataDefinitions");
+        ASSERT_NE(definitions->currentItem(), nullptr);
+        EXPECT_EQ(definitions->currentItem()->data(0, Qt::UserRole).value<quintptr>(), reinterpret_cast<quintptr>(data));
+        EXPECT_TRUE(gd->isSelected());
+        gc->setSelected(true);
+        drainGuiEvents();
+        EXPECT_EQ(tabs->currentWidget()->objectName(), "tabModelDataDefinitions");
+        EXPECT_EQ(scene->selectedItems().size(), 2);
+    }
+}
+
+TEST(ModelInspectorSelectionRegression, PropertyReferenceComboSelectsAndEditsInMainWindow) {
+    MainWindow window;
+    window.show();
+    ASSERT_TRUE(QMetaObject::invokeMethod(&window, "on_actionModelNew_triggered", Qt::DirectConnection));
+    drainGuiEvents();
+    auto* scene = window.myScene();
+    auto* simulator = scene->getSimulator();
+    auto* model = simulator->getModelManager()->current();
+    auto* manager = simulator->getPluginManager();
+    auto* wait = manager->newInstance<Seize>(model, "ReferenceNavigation");
+    auto* queue = manager->newInstance<Queue>(model, "NavigationQueue");
+    wait->setQueue(queue);
+    auto* graphical = scene->addGraphicalModelComponent(manager->find("Seize"), wait, QPointF(100, 100));
+    scene->setShowEditableDataDefinitions(true);
+    auto* tabs = window.findChild<QTabWidget*>("tabWidgetModel");
+    auto* browser = window.findChild<ObjectPropertyBrowser*>();
+    ASSERT_NE(browser, nullptr);
+    tabs->setCurrentIndex(4);
+    tabs->setCurrentIndex(3);
+    graphical->setSelected(true);
+    drainGuiEvents();
+    ASSERT_EQ(tabs->currentWidget()->objectName(), "tabModelComponents");
+    auto* item = findBrowserItemByName(browser->topLevelItems(), "Queue");
+    ASSERT_NE(item, nullptr);
+    browser->setCurrentItem(item);
+    browser->editItem(item);
+    drainGuiEvents();
+    auto* combo = browser->findChild<QComboBox*>();
+    ASSERT_NE(combo, nullptr);
+    const int index = combo->findText("Selecionar Queue e Editar");
+    ASSERT_GE(index, 0);
+    combo->setCurrentIndex(index);
+    drainGuiEvents();
+    auto* tree = window.findChild<QTreeWidget*>("treeWidgetDataDefnitions");
+    ASSERT_NE(tree->currentItem(), nullptr);
+    EXPECT_EQ(tree->currentItem()->data(0, Qt::UserRole).value<quintptr>(), reinterpret_cast<quintptr>(queue));
+    EXPECT_EQ(tabs->currentWidget()->objectName(), "tabModelDataDefinitions");
+    ASSERT_EQ(scene->selectedItems().size(), 1);
+    auto* selected = dynamic_cast<GraphicalModelDataDefinition*>(scene->selectedItems().front());
+    ASSERT_NE(selected, nullptr);
+    EXPECT_EQ(selected->getDataDefinition(), queue);
+    EXPECT_EQ(wait->getQueueableItem()->getQueue(), queue);
 }

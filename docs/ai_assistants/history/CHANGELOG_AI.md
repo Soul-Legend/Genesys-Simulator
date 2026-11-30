@@ -2,7 +2,7 @@
 document_type: history-index
 authority: informative
 owner: project-maintainer
-last_updated: 2026-11-13
+last_updated: 2026-11-19
 status: active
 tracks: 511
 ---
@@ -17,6 +17,10 @@ This is a concise index of material AI-assisted development and governance chang
 
 | Date | Scope | Environment | PR/issue | Merge/checkpoint | Validation/evidence | Remaining boundary |
 |---|---|---|---|---|---|---|
+| 2026-11-19 | Restore Property Editor selection after removing a Queue from a Set | local C++23/Qt6 offscreen + ASan/UBSan | direct maintainer report | `WorkInProgress` direct commit | MainWindow regression red/green; related Qt 28/28, ASan/UBSan 2/2, unit 2,203 active, GUI build and [evidence](evidence/2026/11/2026-11-19_gui_set_queue_selection_recovery.md) | Exact saved classroom model and human desktop interaction not exercised |
+| 2026-11-19 | Stabilize GUI save/close/switch, deferred Property Editor lifetime and classroom model round-trips | local C++23/Qt6 + Xvfb | direct maintainer authorization | `WorkInProgress` direct commits | Qt 13/13, ASan/UBSan 2/2, unit 2,202 active, kernel 2,213 active, smoke 3/3, GUI build, 400-page manual and [evidence](evidence/2026/11/2026-11-19_gui_classroom_stabilization.md) | Human desktop drag/drop and deletion of a referenced Resource remain unexercised; classroom release readiness not established |
+| 2026-11-19 | Resolve GUI-001 through GUI-005: model-check recovery, Variable property editing, generic expression builder, Set reference removal and deferred hidden text-view serialization | local C++23/Qt6 + GitHub Actions | [PR #590](https://github.com/rlcancian/Genesys-Simulator/pull/590) | merge commit `09967000173c61337a0515ea7e33aa875e258d6c`; source head `39abc33c77945a897bfc97cf5db7b2fad363729b` | Post-merge `WorkInProgress`: unit 2,189 passed/0 failed, kernel 2,200 passed/0 failed, smoke 3/3; GUI package built and manual PDF validated; see [evidence](../history/evidence/2026/11/2026-11-19_gui_property_editor_and_model_validation.md) | Six final hosted reruns were cancelled before completion; Save/Save As dialogs were not manually exercised |
+| 2026-11-18 | Preserve graphical convergence/ports and visual round-trip; fix Seize priority default, late Set references and unsafe Resource selection | local C++23/Qt6 offscreen | direct maintainer authorization | WorkInProgress | [runtime/GUI evidence and acceptance matrix](evidence/2026/11/MODEL_ROUNDTRIP_20261118.md) | Original 05 Release policy requires explicit saved-member configuration; no screenshot or scientific-validity claim |
 | 2026-11-15 | Rename template plugins and ModalModel; add independent application versions and clarify report time-unit label (AUTO-APP-004) | local + GitHub Actions | PR #585 | merge commit `bbb73fae6d83b892515c5dceb849d7a0e6c94eb9` | tests-unit 2,147 (+4 disabled), kernel-unit 2,158 (+4 disabled), smoke 3/3, focused ModalModel/runtime/launcher tests; all 20 hosted checks passed; compatibility round-trip and manual PDF validated; [evidence](../history/evidence/2026/11/2026-11-15_minor_application_changes.md) | launcher CLI SemVer remains the existing `0.0.0`; no automatic application version generation added |
 | 2026-11-13 | Complete CppCompiler and CppForG dynamic C++ runtime integration (AUTO-CPP-001) | local + GitHub Actions | [feature PR #576](https://github.com/rlcancian/Genesys-Simulator/pull/576); [documentation closeout PR #582](https://github.com/rlcancian/Genesys-Simulator/pull/582) (draft) | merge commit `ad62e3d05c18c0022f42ca266ddaad5eb6a6810d`; source head `4f3d2705ece5993ab5f65b7702c3598aaf2d3c80` | 14 focused runtime/persistence tests; full local CTest 2,127 passed + 4 disabled; smoke 3/3; ASan/UBSan and LSan focused suites passed; all final-head checks passed; docs governance and manual rebuild passed; [evidence](../history/evidence/2026/11/VALIDATION_LEDGER.md) | User C++ executes in-process without a sandbox; interactive Smart_CppForG startup was not run |
 | 2026-11-13 | Extract plugin-specific GUI behavior across BioReaction, Decide, Modal/Networks, discrete processing and genetic rendering (AUTO-GUI-004, E0–E5) | local + GitHub Actions | PR #579 (draft) | validated source/docs HEAD `288c20e04ee790c8649e14c2c799fbf2978f3ce5` | GUI app and unit targets built; CTest 2,121/2,121 active passed (+4 disabled); focused renderer 11/11; all hosted checks passed, including kernel, smoke, GUI, tools, Debian package/lifecycle and docs governance; [evidence](../history/evidence/2026/11/2026-11-13_gui_plugin_extraction_closeout.md) | No merge; Decide initial-port path and Queue placeholder remain in generic host; static extension architecture only; manual desktop session not performed |
@@ -91,3 +95,22 @@ This is a concise index of material AI-assisted development and governance chang
 | 2026-10-30 | Open empty Submodel and EFSM graphical contexts; preserve editing levels across `.gen` round-trip | GitHub | PR #556 | `5cd3e08548839490c8880e74a6a1ff1493dd7b5e` | focused GUI/EFSM, unit, kernel-unit, smoke, GUI build, documentation validation and 11/11 hosted checks | hierarchical Submodel execution remains out of scope |
 
 Append or amend one row only after a material status change. After merge, use the merge commit, record the strongest relevant validation, identify the principal remaining boundary, and synchronize `STATUS.md` plus the applicable backlog.
+
+- 2026-11-17: GUI Label/Name caption precedence and existing scene-to-inspector
+  synchronization repaired; focused offscreen interaction regressions and manual
+  updated. Evidence: `evidence/2026/11/GUI_CAPTIONS_SELECTION_20261117.md`.
+- 2026-11-17: Added MainWindow property-reference SelectAndEdit regression after
+  reported stale-tree-item crash; differential test fails with pre-fix scene
+  wrapper and passes with current implementation (five repetitions).
+- 2026-11-17: Shared renderer supports multiline primary labels, with measured
+  height and proportional overflow fitting; focused layout/QImage tests and manual
+  updated. Evidence: `evidence/2026/11/GUI_LABEL_WRAPPING_20261117.md`.
+- 2026-11-17: Restored inline String editing for ParserExpression properties by
+  separating optional specialized actions from dedicated code-editor ownership;
+  focused Qt tests 16/16 PASS. Evidence: `evidence/2026/11/INLINE_EXPRESSIONS_20261117.md`.
+- 2026-11-17: Replaced Release over-release assert with actionable runtime error;
+  regression tests cover invalid/valid dispatch and simulation error handling.
+  Evidence: `evidence/2026/11/RELEASE_ABORT_20261117.md`.
+- 2026-11-18: Fixed transitive/duplicate GUI association links at model-object
+  traversal boundaries; focused scene and .gui round-trip tests and manual updated.
+  Evidence: `evidence/2026/11/DIRECT_GUI_ASSOCIATIONS_20261118.md`.

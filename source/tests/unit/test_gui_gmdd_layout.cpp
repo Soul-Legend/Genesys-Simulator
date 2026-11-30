@@ -27,19 +27,23 @@
 #include "../../kernel/simulator/essentialPlugins/StatisticsCollector.h"
 #include "../../plugins/components/DiscreteProcessing/auxiliar/QueueableItem.h"
 #include "../../plugins/components/DiscreteProcessing/auxiliar/SeizableItem.h"
-#include "plugins/components/DiscreteProcessing/Release.h"
-#include "plugins/components/DiscreteProcessing/Seize.h"
-#include "plugins/components/Transfer/PickStation.h"
-#include "plugins/components/Decisions/Decide.h"
-#include "plugins/components/Logic/Dispose.h"
-#include "plugins/components/Logic/Create.h"
-#include "plugins/components/Synchronization/Signal.h"
-#include "plugins/components/Synchronization/Wait.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Release.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Seize.h"
+#include "plugins/components/DiscreteProcessing/Transfer/PickStation.h"
+#include "plugins/components/DiscreteProcessing/Logic/Decide.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Dispose.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Create.h"
+#include "plugins/components/DiscreteProcessing/Logic/Assign.h"
+#include "plugins/data/DiscreteProcessing/Logic/AssignmentItem.h"
+#include "plugins/data/DiscreteProcessing/Logic/Variable.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Signal.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Wait.h"
 #include "applications/gui/genesys/actions/DecideConditionUndoCommand.h"
 #include "plugins/components/ExternalIntegration/CppForG.h"
 #include "plugins/data/DiscreteProcessing/Queue.h"
-#include "plugins/data/DiscreteProcessing/Resource.h"
-#include "plugins/data/Synchronization/SignalData.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Resource.h"
+#include "plugins/data/DiscreteProcessing/Logic/Set.h"
+#include "plugins/data/DiscreteProcessing/Synchronization/SignalData.h"
 #include "plugins/data/ModalModel/GraphNode.h"
 #include "plugins/data/ModalModel/EFSMNetwork.h"
 #include "plugins/components/ModalModel/FSMState.h"
@@ -52,6 +56,7 @@
 
 
 #include <QApplication>
+#include <QAbstractButton>
 #include <QAction>
 #include <QByteArray>
 #include <QColor>
@@ -466,6 +471,44 @@ TEST(SimulationEventController, StartPauseResumeAndEndKeepAnimationLifecycleCons
     EXPECT_TRUE(AnimationTransition::isRunning());
     controller.onSimulationEndHandler(nullptr);
     EXPECT_FALSE(AnimationTransition::isRunning());
+}
+
+TEST(SimulationEventController, ResumeWithAnimationsDisabledDestroysPausedTransitionsWithoutRestarting) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    ModelGraphicsView graphicsView;
+    graphicsView.setSimulator(&simulator);
+    QLabel replicationLabel;
+    QProgressBar progressBar;
+    QTableWidget eventsTable;
+    QTableWidget entitiesTable;
+    QTableWidget variablesTable;
+    QTextEdit simulationText;
+    QTextEdit reportsText;
+    QTabWidget centralTabs;
+    QAction graphicalSimulation;
+    QAction animationsEnabled;
+    animationsEnabled.setCheckable(true);
+    animationsEnabled.setChecked(false);
+    bool modelChecked = true;
+    SimulationEventController controller(
+        &simulator, graphicsView.getScene(), &graphicsView, &replicationLabel, &progressBar,
+        &eventsTable, &entitiesTable, &variablesTable, &simulationText, &reportsText,
+        &centralTabs, &graphicalSimulation, &animationsEnabled, &modelChecked, 0,
+        SimulationEventController::Callbacks{[]() {}, {}, {}, {}, {}});
+
+    auto* pausedTransitions = new QList<AnimationTransition*>();
+    pausedTransitions->append(new AnimationTransition(nullptr, nullptr, nullptr, false));
+    graphicsView.getScene()->getAnimationPaused()->insert(nullptr, pausedTransitions);
+    AnimationTransition::setRunning(true);
+    AnimationTransition::setPause(true);
+
+    controller.onSimulationResumeHandler(nullptr);
+
+    EXPECT_TRUE(graphicsView.getScene()->getAnimationPaused()->isEmpty());
+    EXPECT_FALSE(AnimationTransition::isRunning());
+    EXPECT_FALSE(AnimationTransition::isPaused());
 }
 
 TEST(SimulationEventController, RealSimulationCanPauseStepResumeAndRefreshReplications) {
@@ -934,18 +977,103 @@ TEST(GuiGmddLayout, PropertyEditorSelectionKeepsAttachedEditableDataDefinitionsE
         &propertyList,
         &propertyEditorUi,
         &propertyCombo,
-        {},
-        {},
-        {},
-        {},
-        {},
-        {},
-        {});
+        {}, {}, {}, {}, {}, {});
 
     queueGmdd->setSelected(true);
     controller.sceneSelectionChanged();
 
     EXPECT_TRUE(queueGmdd->isEditableInPropertyEditor());
+}
+
+TEST(GuiGmddLayout, AssignVariableInitialValueIsEditableThroughPropertyEditorAndPersists) {
+    Simulator simulator;
+    auto* plugins = simulator.getPluginManager();
+    ASSERT_NE(plugins, nullptr);
+    plugins->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    auto* assign = new Assign(model, "AssignVariableForEditor");
+    assign->addAssignment(new Assignment(model, "EditorVariable", "1", false));
+    auto* variable = dynamic_cast<Variable*>(
+        model->getDataManager()->getDataDefinition(Util::TypeOf<Variable>(), "EditorVariable"));
+    ASSERT_NE(variable, nullptr);
+
+    ModelGraphicsView graphicsView;
+    graphicsView.setSimulator(&simulator);
+    ModelGraphicsScene* scene = graphicsView.getScene();
+    ASSERT_NE(scene, nullptr);
+    scene->setShowEditableDataDefinitions(true);
+    scene->setShowSharedDataDefinitions(true);
+    auto* assignPlugin = plugins->find(Util::TypeOf<Assign>());
+    ASSERT_NE(assignPlugin, nullptr);
+    scene->addItem(new GraphicalModelComponent(assignPlugin, assign, QPointF(300, 300), Qt::blue));
+    GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(&simulator, scene);
+
+    auto* graphicalVariable = findGraphicalDataDefinition(*scene, variable);
+    ASSERT_NE(graphicalVariable, nullptr);
+    ASSERT_TRUE(graphicalVariable->isEditableInPropertyEditor());
+
+    ObjectPropertyBrowser browser;
+    PropertyEditorGenesys propertyEditor;
+    std::map<SimulationControl*, DataComponentProperty*> propertyList;
+    std::map<SimulationControl*, DataComponentEditor*> propertyEditorUi;
+    std::map<SimulationControl*, ComboBoxEnum*> propertyCombo;
+    PropertyEditorController controller(&browser, &graphicsView, &propertyEditor,
+        &propertyList, &propertyEditorUi, &propertyCombo, {}, {}, {}, {}, {}, {});
+    graphicalVariable->setSelected(true);
+    controller.sceneSelectionChanged();
+    QApplication::processEvents();
+
+    std::function<QtBrowserItem*(const QList<QtBrowserItem*>&)> findInitialValue =
+        [&](const QList<QtBrowserItem*>& items) -> QtBrowserItem* {
+            for (QtBrowserItem* item : items) {
+                if (item != nullptr && item->property() != nullptr
+                    && item->property()->propertyName() == QStringLiteral("InitialValue")) return item;
+                if (item != nullptr) {
+                    if (auto* child = findInitialValue(item->children())) return child;
+                }
+            }
+            return nullptr;
+        };
+    auto* initialValue = findInitialValue(browser.topLevelItems());
+    ASSERT_NE(initialValue, nullptr);
+    ASSERT_TRUE(initialValue->property()->isEnabled());
+
+    bool dialogEdited = false;
+    QTimer::singleShot(0, [&]() {
+        auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
+        if (dialog == nullptr) return;
+        auto* editor = dialog->findChild<QPlainTextEdit*>();
+        auto* buttons = dialog->findChild<QDialogButtonBox*>();
+        if (editor == nullptr || buttons == nullptr) return;
+        editor->setPlainText(QStringLiteral("37.5"));
+        QPushButton* applyButton = nullptr;
+        for (QAbstractButton* button : buttons->buttons()) {
+            if (button->text() == QStringLiteral("Apply")) applyButton = qobject_cast<QPushButton*>(button);
+        }
+        if (applyButton == nullptr || buttons->button(QDialogButtonBox::Ok) == nullptr) return;
+        applyButton->click();
+        dialogEdited = variable->getInitialValuesText() == "37.5";
+        buttons->button(QDialogButtonBox::Ok)->click();
+    });
+    ASSERT_TRUE(QMetaObject::invokeMethod(&browser, "enumValueChanged", Qt::DirectConnection,
+        Q_ARG(QtProperty*, initialValue->property()), Q_ARG(int, 1)));
+    EXPECT_TRUE(dialogEdited);
+    EXPECT_EQ(variable->getInitialValuesText(), "37.5");
+
+    QTemporaryDir directory;
+    ASSERT_TRUE(directory.isValid());
+    const std::string path = directory.filePath(QStringLiteral("variable-initial-value.gen")).toStdString();
+    ASSERT_TRUE(model->save(path));
+    Simulator restoredSimulator;
+    restoredSimulator.getPluginManager()->autoInsertPlugins();
+    auto* restoredModel = restoredSimulator.getModelManager()->loadModel(path);
+    ASSERT_NE(restoredModel, nullptr);
+    auto* restoredVariable = dynamic_cast<Variable*>(
+        restoredModel->getDataManager()->getDataDefinition(Util::TypeOf<Variable>(), "EditorVariable"));
+    ASSERT_NE(restoredVariable, nullptr);
+    EXPECT_EQ(restoredVariable->getInitialValuesText(), "37.5");
 }
 
 TEST(GuiGmddLayout, EFSMNetworkMemberSelectionEnablesStatePropertiesByIdentity) {
@@ -975,7 +1103,7 @@ TEST(GuiGmddLayout, EFSMNetworkMemberSelectionEnablesStatePropertiesByIdentity) 
     std::map<SimulationControl*, ComboBoxEnum*> propertyCombo;
     PropertyEditorController controller(
         &propertyBrowser, &graphicsView, &propertyEditor, &propertyList,
-        &propertyEditorUi, &propertyCombo, {}, {}, {}, {}, {}, {}, {});
+        &propertyEditorUi, &propertyCombo, {}, {}, {}, {}, {}, {});
 
     graphicalState->setSelected(true);
     controller.sceneSelectionChanged();
@@ -1117,13 +1245,7 @@ TEST(GuiGmddLayout, ComponentLoadRestoresEditableAuxiliaryItemControlsAndResourc
         &propertyList,
         &propertyEditorUi,
         &propertyCombo,
-        {},
-        {},
-        {},
-        {},
-        {},
-        {},
-        {});
+        {}, {}, {}, {}, {}, {});
     scene->clearSelection();
     loadedResourceGmdd->setSelected(true);
     controller.sceneSelectionChanged();
@@ -1303,7 +1425,7 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresComponentColorAndDataDefinitionPo
         graphicalTarget->getGraphicalInputPorts().at(0), 0, 0);
     movedDecide->moveCondition(0, 1);
     graphicalDecide->moveOutputPort(0, 1);
-    const QString expectedCategoryColor = QColor(Qt::darkGreen).name(QColor::HexRgb);
+    const QString expectedCategoryColor = graphicalSeize->getColor().name(QColor::HexRgb);
 
     GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(&simulator, scene);
     auto* queueGmdd = findGraphicalDataDefinition(*scene, queue);
@@ -1490,6 +1612,9 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresConnectedComponentsAndSharedRefer
 
     Queue* queue = new Queue(model, "Queue_Complex");
     Resource* resource = new Resource(model, "Resource_Complex");
+    auto* memberResource = new Resource(model, "SetMember_Complex");
+    auto* resourceSet = new Set(model, "ResourceSet_Complex");
+    resourceSet->addElementSet(memberResource);
     Seize* seize = new Seize(model, "Seize_Complex");
     Release* release = new Release(model, "Release_Complex");
     auto* sharedSignalData = new SignalData(model, "SignalData_Complex");
@@ -1511,6 +1636,8 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresConnectedComponentsAndSharedRefer
     seize->setQueueableItem(new QueueableItem(queue));
     seize->addRequest(new SeizableItem(resource));
     release->addReleaseRequests(new SeizableItem(resource));
+    seize->addRequest(new SeizableItem(resourceSet));
+    release->addReleaseRequests(new SeizableItem(resourceSet));
     seize->connectTo(release, 0);
     ModelDataDefinition::CreateInternalData(seize);
     ModelDataDefinition::CreateInternalData(release);
@@ -1524,7 +1651,7 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresConnectedComponentsAndSharedRefer
     scene->setShowEditableDataDefinitions(true);
     scene->setShowStatisticsDataDefinitions(true);
     scene->setShowSharedDataDefinitions(true);
-    scene->setShowRecursiveDataDefinitions(false);
+    scene->setShowRecursiveDataDefinitions(true);
     PropertyEditorGenesys propertyEditor;
     std::map<SimulationControl*, DataComponentProperty*> propertyList;
     std::map<SimulationControl*, DataComponentEditor*> propertyEditorUi;
@@ -1588,6 +1715,7 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresConnectedComponentsAndSharedRefer
     actionShowInternalElements.setChecked(true);
     actionShowEditableElements.setChecked(true);
     actionShowAttachedElements.setChecked(true);
+    actionShowRecursiveElements.setChecked(true);
     QString modelFilename;
     std::map<std::string, QColor> pluginCategoryColor;
     GraphicalModelBuilder builder(&simulator, &graphicsView, scene, &pluginCategoryColor, &console);
@@ -1665,20 +1793,41 @@ TEST(GuiGmddLayout, SerializerRoundTripRestoresConnectedComponentsAndSharedRefer
     // Both components reference the SAME Resource, not two independently-fabricated ones.
     ASSERT_NE(loadedSeize->getQueueableItem(), nullptr);
     EXPECT_NE(loadedSeize->getQueueableItem()->getQueue(), nullptr);
-    ASSERT_EQ(loadedSeize->getSeizeRequests()->size(), 1u);
-    ASSERT_EQ(loadedRelease->getReleaseRequests()->size(), 1u);
+    ASSERT_EQ(loadedSeize->getSeizeRequests()->size(), 2u);
+    ASSERT_EQ(loadedRelease->getReleaseRequests()->size(), 2u);
     Resource* seizeResource = loadedSeize->getSeizeRequests()->list()->front()->getResource();
     Resource* releaseResource = loadedRelease->getReleaseRequests()->list()->front()->getResource();
     ASSERT_NE(seizeResource, nullptr);
     ASSERT_NE(releaseResource, nullptr);
     EXPECT_EQ(seizeResource, releaseResource);
-    EXPECT_EQ(loadedModel->getDataManager()->getDataDefinitionList(Util::TypeOf<Resource>())->size(), 1u);
+    EXPECT_EQ(loadedModel->getDataManager()->getDataDefinitionList(Util::TypeOf<Resource>())->size(), 2u);
     EXPECT_EQ(loadedModel->getDataManager()->getDataDefinitionList(Util::TypeOf<Queue>())->size(), 1u);
     EXPECT_NE(loadedWait->getSignalData(), nullptr);
     EXPECT_EQ(loadedWait->getSignalData(), loadedSignal->getSignalData());
     EXPECT_EQ(loadedWait->getSignalData()->getName(), "SignalData_Complex");
     ASSERT_NE(loadedWait->getQueue(), nullptr);
     EXPECT_EQ(loadedWait->getQueue()->getName(), "Queue_Complex");
+    auto* loadedSet = loadedSeize->getSeizeRequests()->getAtRank(1)->getSet();
+    ASSERT_NE(loadedSet, nullptr);
+    EXPECT_EQ(loadedSet, loadedRelease->getReleaseRequests()->getAtRank(1)->getSet());
+    ASSERT_EQ(loadedSet->getElementSet()->size(), 1u);
+    auto* gset = findGraphicalDataDefinition(*scene, loadedSet);
+    auto* member = findGraphicalDataDefinition(*scene, loadedSet->getElementSet()->getAtRank(0));
+    ASSERT_NE(gset, nullptr);
+    ASSERT_NE(member, nullptr);
+    QGraphicsItem* gs = nullptr;
+    QGraphicsItem* gr = nullptr;
+    for (auto* component : scene->graphicalModelComponentItems()) {
+        if (component->getComponent() == loadedSeize) gs = component;
+        if (component->getComponent() == loadedRelease) gr = component;
+    }
+    ASSERT_NE(gs, nullptr);
+    ASSERT_NE(gr, nullptr);
+    EXPECT_NE(findDiagramConnection(*scene, gset, gs), nullptr);
+    EXPECT_NE(findDiagramConnection(*scene, gset, gr), nullptr);
+    EXPECT_NE(findDiagramConnection(*scene, member, gset), nullptr);
+    EXPECT_EQ(findDiagramConnection(*scene, member, gs), nullptr);
+    EXPECT_EQ(findDiagramConnection(*scene, member, gr), nullptr);
     EXPECT_EQ(loadedModel->getDataManager()->getDataDefinitionList(Util::TypeOf<Queue>())->size(), 1u);
     EXPECT_EQ(loadedModel->getDataManager()->getDataDefinitionList(Util::TypeOf<SignalData>())->size(), 1u);
 }
@@ -2149,4 +2298,210 @@ int main(int argc, char** argv) {
     QApplication app(argc, argv);
     ::testing::InitGoogleTest(&argc, argv);
     return RUN_ALL_TESTS();
+}
+
+namespace {
+struct CaptionComponent : GraphicalModelComponent {
+    using GraphicalModelComponent::GraphicalModelComponent;
+    using GraphicalModelComponent::renderContext;
+};
+struct CaptionDefinition : GraphicalModelDataDefinition {
+    using GraphicalModelDataDefinition::GraphicalModelDataDefinition;
+    using GraphicalModelDataDefinition::renderContext;
+};
+}
+TEST(GuiGmddLayout, ObjectCaptionsPreferLabelAndReadLiveProperties) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    auto* model = simulator.getModelManager()->newModel();
+    auto* component = new Create(model, "Create_caption");
+    auto* definition = new Resource(model, "Resource_caption");
+    CaptionComponent gc(simulator.getPluginManager()->find("Create"), component, QPointF(), Qt::blue);
+    CaptionDefinition gd(nullptr, definition, QPointF());
+    for (const auto& label : {std::string("Customer arrivals"), std::string(300, 'L'), std::string()}) {
+        component->setLabel(label);
+        definition->setLabel(label);
+        auto cc = gc.renderContext();
+        auto dc = gd.renderContext();
+        EXPECT_EQ(cc.primaryText.toStdString(), label.empty() ? component->getName() : label);
+        EXPECT_EQ(dc.primaryText.toStdString(), label.empty() ? definition->getName() : label);
+        EXPECT_EQ(cc.secondaryText.toStdString(), label.empty() ? "" : component->getName());
+        EXPECT_EQ(dc.secondaryText.toStdString(), label.empty() ? "" : definition->getName());
+        EXPECT_EQ(dc.semanticClassName.toStdString(), definition->getClassname());
+    }
+    component->setName("UpdatedCaptionName");
+    EXPECT_EQ(gc.renderContext().primaryText, "UpdatedCaptionName");
+}
+
+namespace {
+int associationCount(ModelGraphicsScene& scene, QGraphicsItem* child, QGraphicsItem* parent,
+                     GraphicalDiagramConnection::ConnectionType type = GraphicalDiagramConnection::ConnectionType::ATTACHED) {
+    int count = 0;
+    for (auto* item : *scene.getGraphicalDiagramsConnections()) {
+        auto* edge = dynamic_cast<GraphicalDiagramConnection*>(item);
+        if (edge && edge->getDataDefinition() == child && edge->getLinkedDataDefinition() == parent && edge->getConnectionType() == type) ++count;
+    }
+    return count;
+}
+}
+TEST(GuiGmddLayout, SetAssociationsStayDirectAcrossUpdatesAndExplicitRequests) {
+    Simulator simulator;
+    auto* plugins = simulator.getPluginManager();
+    plugins->autoInsertPlugins();
+    auto* model = simulator.getModelManager()->newModel();
+    std::vector<Resource*> resources;
+    for (int i = 0; i < 4; ++i) resources.push_back(new Resource(model, "Processor" + std::to_string(i)));
+    auto* set = new Set(model, "Processors");
+    for (auto* r : resources) set->addElementSet(r);
+    auto* queue = new Queue(model, "WaitingQueue");
+    auto* seize = new Seize(model, "SeizeSet");
+    auto* release = new Release(model, "ReleaseSet");
+    seize->setQueue(queue);
+    auto* request = new SeizableItem(set);
+    seize->addRequest(request);
+    release->addReleaseRequests(new SeizableItem(set));
+    ModelDataDefinition::CreateInternalData(seize);
+    ModelDataDefinition::CreateInternalData(release);
+    ModelDataDefinition::CreateInternalData(set);
+    // Exercise both Set attachment aliases and the property-list source.
+    std::string errors;
+    ModelDataDefinition::Check(set, errors);
+    ModelGraphicsScene scene(0, 0, 3000, 3000);
+    scene.setSimulator(&simulator);
+    scene.setShowEditableDataDefinitions(true);
+    scene.setShowSharedDataDefinitions(true);
+    scene.setShowStatisticsDataDefinitions(false);
+    scene.setShowRecursiveDataDefinitions(true);
+    auto* gs = new GraphicalModelComponent(plugins->find("Seize"), seize, QPointF(800,800), Qt::blue);
+    scene.addItem(gs);
+    auto* gr = new GraphicalModelComponent(plugins->find("Release"), release, QPointF(1200,800), Qt::blue);
+    scene.addItem(gr);
+    auto sync = [&] { GraphicalModelBuilder::synchronizeGraphicalDataDefinitionsLayer(&simulator, &scene); };
+    sync();
+    auto* gset = findGraphicalDataDefinition(scene, set);
+    ASSERT_NE(gset, nullptr);
+    const auto position = gset->pos();
+    for (int round = 0; round < 2; ++round) {
+        sync();
+        EXPECT_EQ(associationCount(scene, gset, gs), 1);
+        EXPECT_EQ(associationCount(scene, gset, gr), 1);
+        EXPECT_EQ(gset->pos(), position);
+        for (auto* r : resources) {
+            auto* graphic = findGraphicalDataDefinition(scene, r);
+            ASSERT_NE(graphic, nullptr);
+            EXPECT_EQ(associationCount(scene, graphic, gset), 1);
+            EXPECT_EQ(associationCount(scene, graphic, gs), 0);
+            EXPECT_EQ(associationCount(scene, graphic, gr), 0);
+        }
+    }
+    // An independent direct request to a member must survive, without duplicate edges.
+    seize->addRequest(new SeizableItem(resources[0]));
+    seize->addRequest(new SeizableItem(resources[0]));
+    release->addReleaseRequests(new SeizableItem(resources[1]));
+    ModelDataDefinition::CreateInternalData(seize);
+    ModelDataDefinition::CreateInternalData(release);
+    sync();
+    EXPECT_EQ(associationCount(scene, findGraphicalDataDefinition(scene, resources[0]), gs), 1);
+    EXPECT_EQ(associationCount(scene, findGraphicalDataDefinition(scene, resources[1]), gr), 1);
+    auto* added = new Resource(model, "AddedProcessor");
+    set->addElementSet(added);
+    ModelDataDefinition::CreateInternalData(set);
+    sync();
+    auto* ga = findGraphicalDataDefinition(scene, added);
+    ASSERT_NE(ga, nullptr);
+    EXPECT_EQ(associationCount(scene, ga, gset), 1);
+    EXPECT_EQ(associationCount(scene, ga, gs), 0);
+    set->removeElementSet(added);
+    ModelDataDefinition::CreateInternalData(set);
+    ModelDataDefinition::Check(set, errors);
+    sync();
+    EXPECT_EQ(findGraphicalDataDefinition(scene, added), nullptr);
+    EXPECT_NE(findDiagramConnection(scene, findGraphicalDataDefinition(scene, queue), gs), nullptr);
+    request->setResource(resources[2]);
+    ModelDataDefinition::CreateInternalData(seize);
+    sync();
+    EXPECT_EQ(associationCount(scene, gset, gs), 0);
+    EXPECT_EQ(associationCount(scene, findGraphicalDataDefinition(scene, resources[2]), gs), 1);
+    EXPECT_EQ(associationCount(scene, gset, gr), 1);
+    scene.setShowEditableDataDefinitions(false);
+    scene.setShowSharedDataDefinitions(false);
+    sync();
+    EXPECT_EQ(findGraphicalDataDefinition(scene, set), nullptr);
+    scene.setShowEditableDataDefinitions(true);
+    scene.setShowSharedDataDefinitions(true);
+    sync();
+    ASSERT_NE(findGraphicalDataDefinition(scene, set), nullptr);
+    EXPECT_EQ(associationCount(scene, findGraphicalDataDefinition(scene, set), gs), 0);
+    EXPECT_EQ(associationCount(scene, findGraphicalDataDefinition(scene, set), gr), 1);
+}
+
+TEST(GuiGmddLayout, BuilderPreservesConvergentEdgesCyclesAndMultipleSources) {
+    for (bool cycle : {false, true}) {
+        Simulator simulator;
+        simulator.getPluginManager()->autoInsertPlugins();
+        auto* model = simulator.getModelManager()->newModel();
+        auto* c1 = new Create(model, "SourceA");
+        auto* c2 = new Create(model, "SourceB");
+        auto* decide = new Decide(model, "Branches");
+        decide->addConditions("1"); decide->addConditions("0");
+        auto* a = new Assign(model, "AssignA");
+        auto* b = new Assign(model, "AssignB");
+        auto* c = new Assign(model, "AssignC");
+        auto* seize = new Seize(model, "SharedSeize");
+        auto* sink = new Dispose(model, "Sink");
+        auto* queue = new Queue(model, "Queue");
+        auto* resource = new Resource(model, "Resource");
+        seize->setQueue(queue); seize->addRequest(new SeizableItem(resource));
+        for (auto* assign : {a,b,c}) assign->getAssignments()->insert(new Assignment(model, "branch", "1"));
+        c1->connectTo(decide); c2->connectTo(decide);
+        decide->getConnectionManager()->insertAtPort(0,new Connection{a,{0}});
+        decide->getConnectionManager()->insertAtPort(1,new Connection{b,{0}});
+        decide->getConnectionManager()->insertAtPort(2,new Connection{c,{0}});
+        a->connectTo(seize); b->connectTo(seize,1); c->connectTo(seize,2);
+        seize->connectTo(cycle ? static_cast<ModelComponent*>(decide) : sink);
+        if (!cycle) EXPECT_TRUE(model->check());
+        ModelGraphicsView view;
+        view.setSimulator(&simulator);
+        auto* scene = view.getScene();
+        QUndoStack undo;
+        scene->setUndoStack(&undo);
+        PropertyEditorGenesys editor;
+        std::map<SimulationControl*, DataComponentProperty*> properties;
+        std::map<SimulationControl*, DataComponentEditor*> editors;
+        std::map<SimulationControl*, ComboBoxEnum*> combos;
+        scene->setPropertyEditor(&editor); scene->setPropertyList(&properties);
+        scene->setPropertyEditorUI(&editors); scene->setComboBox(&combos);
+        QTextEdit console;
+        std::map<std::string,QColor> colors;
+        GraphicalModelBuilder builder(&simulator,&view,scene,&colors,&console);
+        builder.generateGraphicalModelFromModel();
+        EXPECT_EQ(scene->graphicalModelComponentItems().size(), 8);
+        ASSERT_EQ(scene->getGraphicalConnections()->size(), 9);
+        for (auto* component : *model->getComponentManager()->getAllComponents()) {
+            for (auto& [port, connection] : *component->getConnectionManager()->connections()) {
+                int count=0;
+                for (auto* item : *scene->getGraphicalConnections()) {
+                    auto* edge = dynamic_cast<GraphicalConnection*>(item);
+                    ASSERT_NE(edge, nullptr);
+                    if (edge->getSourceGraphicalComponent()->getComponent()==component &&
+                        edge->getDestinationGraphicalComponent()->getComponent()==connection->component &&
+                        edge->getPortSourceConnection()==port && edge->getPortDestinationConnection()==connection->channel.portNumber) ++count;
+                }
+                EXPECT_EQ(count,1) << component->getName() << ":" << port;
+            }
+        }
+    }
+}
+
+TEST(GuiGmddLayout, GridVisibilityMatchesActualLinesAndSurvivesRecreation) {
+    ModelGraphicsScene scene(0,0,1000,1000);
+    for (bool value : {true,false,true,true,false}) {
+        scene.setGridVisible(value);
+        EXPECT_EQ(scene.isGridVisible(),value);
+        ASSERT_FALSE(scene.grid()->lines->empty());
+        for (auto* line : *scene.grid()->lines) EXPECT_EQ(line->isVisible(),value);
+    }
+    scene.showGrid();
+    EXPECT_TRUE(scene.isGridVisible());
+    for (auto* line : *scene.grid()->lines) EXPECT_TRUE(line->isVisible());
 }

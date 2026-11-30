@@ -19,16 +19,16 @@
 #include "kernel/simulator/model/Model.h"
 #include "kernel/simulator/persistence/GenSerializer.h"
 #include "kernel/simulator/essentialPlugins/Entity.h"
-#include "plugins/data/DiscreteProcessing/Resource.h"
-#include "plugins/components/Decisions/Decide.h"
-#include "plugins/components/Transfer/Label.h"
-#include "plugins/components/Logic/Create.h"
-#include "plugins/components/Logic/Dispose.h"
-#include "plugins/components/Synchronization/Wait.h"
-#include "plugins/components/Synchronization/Signal.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Resource.h"
+#include "plugins/components/DiscreteProcessing/Logic/Decide.h"
+#include "plugins/components/DiscreteProcessing/Transfer/Label.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Create.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Dispose.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Wait.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Signal.h"
 #include "plugins/components/ExternalIntegration/CppForG.h"
-#include "plugins/components/Transfer/Goto.h"
-#include "plugins/data/Transfer/LabelDefinition.h"
+#include "plugins/components/DiscreteProcessing/Transfer/Goto.h"
+#include "plugins/data/DiscreteProcessing/Transfer/LabelDefinition.h"
 
 namespace {
 namespace fs = std::filesystem;
@@ -327,7 +327,7 @@ TEST(ModelSaveDiagnostics, ConsolePluginInsertRemoveReinsertAcrossMultipleSaves)
 }
 
 
-TEST(ModelSaveDiagnostics, FieldSaveErrorRejectsSaveAndPreservesDestination) {
+TEST(ModelSaveDiagnostics, RecordSerializationErrorPreservesPreviousFile) {
     SaveSandbox sandbox;
     Simulator simulator;
     simulator.getPluginManager()->autoInsertPlugins();
@@ -337,9 +337,11 @@ TEST(ModelSaveDiagnostics, FieldSaveErrorRejectsSaveAndPreservesDestination) {
     const fs::path destination = sandbox.root / "prior.gen";
     writeFile(destination, "PREVIOUS_VALID_SAVE");
 
-    const bool returnedSuccess = model->save(destination.string());
+    model->setHasChanged(true);
+    EXPECT_FALSE(model->save(destination.string()));
     EXPECT_TRUE(hasDiagnostic(model, "SERIALIZER_RECORD_SAVE_REPORTED_ERROR"));
-    EXPECT_FALSE(returnedSuccess);
+    EXPECT_TRUE(hasDiagnostic(model, "SERIALIZATION_FAILED"));
     EXPECT_EQ(readFile(destination), "PREVIOUS_VALID_SAVE");
+    EXPECT_TRUE(model->hasChanged());
     EXPECT_FALSE(fs::exists(destination.string() + ".tmp"));
 }

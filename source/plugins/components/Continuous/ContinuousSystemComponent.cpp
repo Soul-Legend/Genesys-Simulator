@@ -11,7 +11,7 @@
 #include "kernel/simulator/model/Model.h"
 #include "kernel/simulator/model/ModelDataManager.h"
 #include "kernel/simulator/SimulationControlAndResponse.h"
-#include "plugins/data/Logic/Variable.h"
+#include "plugins/data/DiscreteProcessing/Logic/Variable.h"
 
 #ifdef PLUGINCONNECT_DYNAMIC
 extern "C" StaticGetPluginInformation GetPluginInformation() {
@@ -121,6 +121,7 @@ std::string ContinuousSystemComponent::getOdeSolverName() const {
 // ---------------------------------------------------------------------------
 
 void ContinuousSystemComponent::_onDispatchEvent(Entity* entity, unsigned int inputPortNumber) {
+	traceSimulation(this, "ContinuousSystemComponent requests continuous-system execution", TraceManager::Level::L7_internal);
 	(void)inputPortNumber;
 
 	if (_odeSolver == nullptr) {

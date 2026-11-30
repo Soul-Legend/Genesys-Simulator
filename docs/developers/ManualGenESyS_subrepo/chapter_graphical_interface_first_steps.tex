@@ -182,12 +182,29 @@ The property editor is one of the most important tools in the GUI. It is through
 
 In practice, this means that the selection of an element in the graphics area or in a navigation tree tends to be associated with the display of corresponding properties. The next chapters, this mechanism will appear continuously, because almost every relevant modification of a model goes through some type of parameterization.
 
+For editable object lists, expand the list and use the item's action selector
+to reorder or remove a member. Removing a member removes only that association;
+the referenced Resource, Queue, or other data definition remains in the model.
+
 \subsection{Complementary tabs and views}
 \label{subsec:cap3_abas_visoes_complementares}
 
 The presence of central tabs and panels organized by tabs shows that the GUI was built to support multiple perspectives on the same model. Some of these perspectives are visual, others are textual, others are focused on execution, debugging, or presenting results. The user does not need to master all of this now, but must retain the idea that the model is not observed only through a single visual surface.
 
-This multiplicity of views will be especially important when, later on, we introduce the \textit{Simulang} tab as a complementary textual representation to the graphical model.
+In the current GUI, the SimulLang and C++ representation tabs are temporarily
+hidden while the graphical model, component, and data-definition views remain
+available. Their generators remain in the application, but ordinary property
+edits update the model in memory and mark it as pending save without refreshing
+those textual representations. A user-requested save in \texttt{.gen} format
+writes the current in-memory model as part of that explicit save. Use
+\texttt{.gui} to preserve graphical layout as well as model configuration.
+If saving fails or its file dialog is cancelled, the document remains open with
+unsaved changes. Duplicate object names must be corrected before saving: a
+serialization error must not replace the previous valid file. Cancelling a close
+request preserves the model; declining to save is an explicit discard decision.
+
+SimulLang remains a complementary textual representation of the graphical
+model, although its GUI tab is temporarily hidden in the current application.
 
 \section{Minimal User Guidance Flow in the GUI}
 \label{sec:cap3_fluxo_minimo_orientacao}
@@ -250,3 +267,48 @@ Test your understanding of this content by answering the following questions:
 
 \item Why isn't it necessary to immediately master all the application's menus, trees and panels?
 \end{enumerate}
+
+\section{Object captions and inspector selection}
+Components and data definitions display their Label as the bold primary caption,
+with Name below in the smaller secondary font. An empty Label displays Name once.
+Editing these properties updates the existing graphical object.
+During editing, selecting one graphical component or data definition opens the
+corresponding Components or DataDefinitions inspector tab and selects its row.
+Multiple selections and simulation execution or pause do not trigger this navigation.
+
+Labels wrap automatically at word boundaries using the bold font's actual metrics;
+unbroken words are split for display. Name remains below the entire Label block.
+There is no line-count limit. If the complete caption exceeds the available height,
+the renderer proportionally fits the whole text block, retaining the relative font
+sizes and all content. For unusually large captions, enlarge the graphical item or
+zoom in for comfortable reading. Stored property text is unchanged.
+
+Editable expression strings, such as DelayExpression, also accept direct text
+editing in their Property Editor row. The context-menu action \texttt{Build
+expression...} is an optional alternative: accepting the dialog applies its value,
+while cancelling preserves the original expression. Inline editing follows the
+ordinary String commit rules and does not require syntax validation while typing.
+
+Data-definition association lines represent direct references. A Seize or Release
+request targeting a Resource Set connects to the Set; the Set connects to its
+members. Recursive display can reveal those members without adding shortcut lines
+from the component to each member. An independent request targeting a Resource
+still produces its direct association. Repeated references do not duplicate the
+same association type between the same objects.
+
+\paragraph{Save and reopen.}
+Convergent paths and cycles are reconstructed from every logical connection, even
+when their destination is already drawn. Saved component colors, port coordinates,
+positions and the effective scene/view flags take precedence over automatic layout
+and default category colors. Grid visibility uses one state for both its lines and
+its checkbox; visual snapshots store the scene state rather than a stale action.
+
+\paragraph{Resource Set requests.}
+A Release using a Set must identify the member to free according to its configured
+policy. To free the same processor selected by Seize, save the member index (for
+example in \texttt{meuProcessador}) and configure Release as SPECIFICMEMBER using
+that saved attribute. A new search by largest remaining capacity can select a
+completely different processor. Invalid Sets and indices are reported as runtime
+errors rather than accessed out of bounds. Normal distributions can generate
+negative service times; any nonnegative service-time assumption must be an
+explicit modeling choice, not an automatic change to the stored distribution.

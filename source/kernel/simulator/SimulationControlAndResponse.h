@@ -5,6 +5,7 @@
 #include <functional>
 #include <iterator>
 #include <list>
+#include <memory>
 #include <vector>
 #include <stdexcept>
 #include <type_traits>
@@ -166,6 +167,8 @@ enum class SimulationControlEditorHint {
  */
 class SimulationControl: public SimulationResponse {
 public:
+    using DynamicEnabledCondition = std::function<bool()>;
+
     SimulationControl(std::string className, std::string elementName, std::string propertyName, std::string whatsThis="", bool isList=false,  bool isClass=false, bool isEnum=false)
         : SimulationResponse(className, elementName, propertyName, whatsThis, isList, isClass, isEnum){
 	}
@@ -179,6 +182,26 @@ public:
 		return msg;
 	}
 	bool isReadOnly() const { return _readonly; }
+	/**
+	 * @brief Evaluates the optional dynamic enabled-state predicate.
+	 *
+	 * A control without a predicate is enabled.  Predicates are evaluated on
+	 * every query, so the result always reflects the current model state.  An
+	 * exception raised by a predicate is intentionally propagated to the caller;
+	 * predicates are kernel code and their failures must remain diagnosable.
+	 */
+	bool isEnabled() const {
+		return !_dynamicEnabledCondition || _dynamicEnabledCondition();
+	}
+	bool hasDynamicEnabledCondition() const {
+		return static_cast<bool>(_dynamicEnabledCondition);
+	}
+	void setDynamicEnabled(DynamicEnabledCondition condition) {
+		_dynamicEnabledCondition = std::move(condition);
+	}
+	void clearDynamicEnabledCondition() {
+		_dynamicEnabledCondition = nullptr;
+	}
 public:
     virtual void setValue(std::string value, bool remove=false) = 0;
     /**
@@ -216,6 +239,7 @@ public:
     virtual bool supportsPositionalListEditing() const { return false; }
     virtual std::string getListElementLabel() const { return "Item"; }
     virtual bool supportsListElementMove() const { return false; }
+    virtual bool supportsListElementRemoval() const { return false; }
     virtual bool handlesListMoveReconciliation() const { return false; }
     virtual void moveListElement(int from, int to) {
         (void)from; (void)to;
@@ -319,6 +343,7 @@ protected:
 	}
 	bool _readonly = false;
     SimulationControlEditorHint _preferredEditorHint = SimulationControlEditorHint::Default;
+	DynamicEnabledCondition _dynamicEnabledCondition;
 };
 
 // -----------------------------------------------------------
@@ -649,6 +674,18 @@ public:
 		}
 		if constexpr (std::is_same_v<T, std::string>) {
 			_setter(value);
+		} else if constexpr (std::is_same_v<T, bool>) {
+			const auto first = value.find_first_not_of(" \t\n\r");
+			const auto last = value.find_last_not_of(" \t\n\r");
+			const std::string normalized = first == std::string::npos
+				? "" : value.substr(first, last - first + 1);
+			if (normalized == "true" || normalized == "1") {
+				_setter(true);
+			} else if (normalized == "false" || normalized == "0") {
+				_setter(false);
+			} else {
+				throw std::invalid_argument("Invalid boolean property value: " + value);
+			}
 		} else {
 			std::istringstream auxStr(value);
 			T tVal{};
@@ -803,6 +840,9 @@ public:
     virtual bool supportsExistingObjectSelection() const override { return true; }
     // This selector contract also disables implicit creation when a supplied reference name is unresolved.
     virtual bool keepsExistingObjectChoicesWhenSet() const override { return _keepsChoicesWhenSet; }
+    // Existing-object selectors represent non-owning references, so they may be
+    // cleared without deleting the referenced definition from the model.
+    virtual bool supportsReferenceRemoval() const override { return _keepsChoicesWhenSet && !_readonly; }
     // This method marks class references as creatable when writable.
     virtual bool supportsObjectCreation() const override { return !_readonly; }
     virtual List<std::string>* getCreatableReferenceTypes() override {
@@ -843,6 +883,26 @@ public:
         _model->getDataManager()->insert(created);
         _setter(created);
         return hasObjectInstance();
+    }
+
+    virtual bool createObjectInstanceOfType(const std::string& typeName, const std::string& value = "") override {
+        if (typeName.empty()) return createObjectInstance(value);
+        if (_creatableTypesProvider) {
+            std::unique_ptr<List<std::string>> types(_creatableTypesProvider());
+            bool supported = false;
+            if (types) {
+                for (const std::string& type : *types->list()) {
+                    if (type == typeName) {
+                        supported = true;
+                        break;
+                    }
+                }
+            }
+            if (!supported) return false;
+        } else if (typeName != _propertyType) {
+            return false;
+        }
+        return createObjectInstance(value);
     }
 
     virtual List<std::string>* getStrValues() override {
@@ -1169,6 +1229,18 @@ public:
     // This method marks pointer lists as editable through the list editor in the universal contract.
     virtual bool supportsListEditor() const override { return true; }
     virtual bool supportsListElementMove() const override { return !_readonly; }
+    virtual bool supportsListElementRemoval() const override { return !_readonly && _remover != nullptr; }
+    virtual void removeListValueAt(int index) override {
+        _ensureWritable("remove list element from");
+        List<T>* values = _getter();
+        if (index < 0 || static_cast<std::size_t>(index) >= values->size()) {
+            throw std::out_of_range("list index");
+        }
+        if (!_remover) {
+            throw std::logic_error("SimulationControlGenericListPointer remover is not defined");
+        }
+        _remover(values->getAtRank(static_cast<unsigned int>(index)));
+    }
     virtual bool handlesListMoveReconciliation() const override { return static_cast<bool>(_listMoveHandler); }
     void setListMoveHandler(ListMoveHandler handler) { _listMoveHandler = std::move(handler); }
     virtual void moveListElement(int from, int to) override {

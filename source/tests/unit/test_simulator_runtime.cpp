@@ -17,27 +17,31 @@
 #include "kernel/simulator/Event.h"
 #include "kernel/simulator/TraceManager.h"
 #include "kernel/simulator/SimulationControlAndResponse.h"
+#include "kernel/simulator/GenesysPropertyIntrospection.h"
 #include "kernel/simulator/Persistence.h"
 #include "kernel/simulator/Plugin.h"
 #include "plugins/PluginConnectorDummyImpl1.h"
 #include "plugins/data/DiscreteProcessing/Queue.h"
-#include "../../plugins/data/Logic/Variable.h"
-#include "plugins/data/DiscreteProcessing/Resource.h"
-#include "plugins/data/DiscreteProcessing/Failure.h"
-#include "plugins/data/Logic/Formula.h"
+#include "../../plugins/data/DiscreteProcessing/Logic/Variable.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Resource.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Release.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Seize.h"
+#include "plugins/components/DiscreteProcessing/auxiliar/ResourceSetSelection.h"
+#include "plugins/data/DiscreteProcessing/Allocation/Failure.h"
+#include "plugins/data/DiscreteProcessing/Logic/Formula.h"
 #include "plugins/data/DiscreteProcessing/Schedule.h"
-#include "plugins/data/Transfer/Conveyor.h"
-#include "plugins/data/Transfer/Distance.h"
-#include "plugins/data/Transfer/Sequence.h"
-#include "plugins/data/Transfer/Segment.h"
-#include "plugins/data/Transfer/Transporter.h"
-#include "../../plugins/data/Synchronization/SignalData.h"
-#include "../../plugins/data/Transfer/Station.h"
-#include "../../plugins/data/Logic/Set.h"
-#include "plugins/data/Transfer/LabelDefinition.h"
-#include "plugins/components/Transfer/Label.h"
-#include "../../plugins/data/Transfer/Storage.h"
-#include "../../plugins/data/InputOutput/File.h"
+#include "plugins/data/DiscreteProcessing/Transportation/Conveyor.h"
+#include "plugins/data/DiscreteProcessing/Transportation/Distance.h"
+#include "plugins/data/DiscreteProcessing/Transfer/Sequence.h"
+#include "plugins/data/DiscreteProcessing/Transportation/Segment.h"
+#include "plugins/data/DiscreteProcessing/Transportation/Transporter.h"
+#include "../../plugins/data/DiscreteProcessing/Synchronization/SignalData.h"
+#include "../../plugins/data/DiscreteProcessing/Transfer/Station.h"
+#include "../../plugins/data/DiscreteProcessing/Logic/Set.h"
+#include "plugins/data/DiscreteProcessing/Transfer/LabelDefinition.h"
+#include "plugins/components/DiscreteProcessing/Transfer/Label.h"
+#include "../../plugins/data/DiscreteProcessing/Transfer/Storage.h"
+#include "../../plugins/data/DiscreteProcessing/Logic/File.h"
 #include "../../plugins/data/ExternalIntegration/CppCompiler.h"
 #include "../../plugins/data/ExternalIntegration/PythonRuntime.h"
 #include "../../plugins/data/ExternalIntegration/SPICERunner.h"
@@ -61,7 +65,7 @@
 #include "plugins/components/BiochemicalSimulation/MetabolicFluxBalance.h"
 #include "plugins/components/WholeCellModeling/MetabolicStateProjectionComponent.h"
 #include "plugins/data/ExternalIntegration/RSimulatorRunner.h"
-#include "../../plugins/data/Logic/AssignmentItem.h"
+#include "../../plugins/data/DiscreteProcessing/Logic/AssignmentItem.h"
 #include "plugins/data/Template/TemplateDataDefinition.h"
 #include "kernel/util/Util.h"
 #include "tools/Biochemical/MassActionOdeSystem.h"
@@ -81,52 +85,53 @@
 #include "plugins/components/WholeCellModeling/StochasticTranslation.h"
 #define private public
 #define protected public
-#include "../../plugins/data/Grouping/EntityGroup.h"
+#include "../../plugins/data/DiscreteProcessing/Grouping/EntityGroup.h"
 #undef protected
 #undef private
-#include "plugins/components/DiscreteProcessing/Delay.h"
-#include "../../plugins/components/Decisions/DropOff.h"
-#include "../../plugins/components/Logic/Dispose.h"
-#include "plugins/components/Grouping/Batch.h"
-#include "plugins/components/Grouping/Separate.h"
-#include "plugins/components/Synchronization/Match.h"
-#include "plugins/components/Decisions/Search.h"
-#include "plugins/components/Decisions/Remove.h"
-#include "../../plugins/components/Logic/Assign.h"
-#include "plugins/components/InputOutput/Record.h"
-#include "plugins/components/InputOutput/Write.h"
-#include "../../plugins/components/Transfer/Access.h"
-#include "../../plugins/components/Transfer/Exit.h"
-#include "../../plugins/components/Transfer/Move.h"
-#include "../../plugins/components/Transfer/Start.h"
-#include "../../plugins/components/Transfer/Store.h"
-#include "../../plugins/components/Transfer/Stop.h"
-#include "../../plugins/components/Transfer/Unstore.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Delay.h"
+#include "../../plugins/components/DiscreteProcessing/Decisions/DropOff.h"
+#include "../../plugins/components/DiscreteProcessing/SourceSink/Dispose.h"
+#include "plugins/components/DiscreteProcessing/Grouping/Batch.h"
+#include "plugins/components/DiscreteProcessing/Grouping/Separate.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Match.h"
+#include "plugins/components/DiscreteProcessing/Decisions/Search.h"
+#include "plugins/components/DiscreteProcessing/Logic/Decide.h"
+#include "plugins/components/DiscreteProcessing/Decisions/Remove.h"
+#include "../../plugins/components/DiscreteProcessing/Logic/Assign.h"
+#include "plugins/components/DiscreteProcessing/Logic/Record.h"
+#include "plugins/components/DiscreteProcessing/Logic/Write.h"
+#include "../../plugins/components/DiscreteProcessing/Transportation/Access.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Exit.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Move.h"
+#include "../../plugins/components/DiscreteProcessing/Transportation/Start.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Store.h"
+#include "../../plugins/components/DiscreteProcessing/Transportation/Stop.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Unstore.h"
 #include "plugins/components/ExternalIntegration/RSimulator.h"
 #include "plugins/components/ExternalIntegration/PythonForG.h"
 #include "plugins/components/AnalyticalModeling/MarkovChain.h"
 #define private public
 #define protected public
-#include "plugins/components/DiscreteProcessing/Buffer.h"
-#include "../../plugins/components/Transfer/Enter.h"
-#include "../../plugins/components/Transfer/PickStation.h"
-#include "../../plugins/components/Transfer/Route.h"
+#include "plugins/components/DiscreteProcessing/Synchronization/Buffer.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Enter.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/PickStation.h"
+#include "../../plugins/components/DiscreteProcessing/Transfer/Route.h"
 #undef protected
 #undef private
 #define private public
 #define protected public
-#include "plugins/components/Logic/Create.h"
+#include "plugins/components/DiscreteProcessing/SourceSink/Create.h"
 #undef protected
 #undef private
 #define private public
 #define protected public
-#include "plugins/components/DiscreteProcessing/Process.h"
+#include "plugins/components/DiscreteProcessing/Allocation/Process.h"
 #undef protected
 #undef private
 #define private public
 #define protected public
-#include "../../plugins/components/Synchronization/Wait.h"
-#include "../../plugins/components/Synchronization/Signal.h"
+#include "../../plugins/components/DiscreteProcessing/Synchronization/Wait.h"
+#include "../../plugins/components/DiscreteProcessing/Synchronization/Signal.h"
 #undef protected
 #undef private
 
@@ -649,8 +654,8 @@ public:
         _onDispatchEvent(entity, inputPortNumber);
     }
 
-    std::vector<Entity*>* RawBufferProbe() const {
-        return _buffer;
+    Queue* RawBufferProbe() const {
+        return getQueue();
     }
 };
 
@@ -689,6 +694,23 @@ public:
 
     void DispatchEventProbe(Entity* entity, unsigned int inputPortNumber = 0) {
         _onDispatchEvent(entity, inputPortNumber);
+    }
+
+    void CreateInternalAndAttachedDataProbe() {
+        _createInternalAndAttachedData();
+    }
+};
+
+class EnterProbe : public Enter {
+public:
+    EnterProbe(Model* model, const std::string& name = "") : Enter(model, name) {}
+
+    bool CheckProbe(std::string& errorMessage) {
+        return _check(errorMessage);
+    }
+
+    void CreateInternalAndAttachedDataProbe() {
+        _createInternalAndAttachedData();
     }
 };
 
@@ -921,6 +943,10 @@ public:
         _createInternalAndAttachedData();
     }
 
+    void InitBetweenReplicationsProbe() {
+        _initBetweenReplications();
+    }
+
     Counter* NumberOutProbe() const {
         return _numberOut;
     }
@@ -937,6 +963,56 @@ static void DrainFutureEvents(Model* model) {
         }
         delete event;
     }
+}
+
+TEST(SimulatorRuntimeTest, CreateHonorsMaxCreationsForInitialAndPartialArrivalBatches) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    EntityType entityType(model, "CreateLimitEntity");
+    CreateProbe create(model, "CreateLimit");
+    CollectorSinkComponentProbe sink(model, "CreateLimitSink");
+    create.setEntityType(&entityType);
+    create.setReportStatistics(false);
+    create.setEntitiesPerCreation(3);
+    create.setMaxCreations(10);
+    create.setTimeBetweenCreationsExpression("1");
+    create.connectTo(&sink);
+
+    create.InitBetweenReplicationsProbe();
+    ASSERT_EQ(model->getFutureEvents()->size(), 3u);
+    DrainFutureEvents(model);
+
+    EXPECT_EQ(create.getEntitiesCreated(), 10u);
+    EXPECT_EQ(sink.ReceivedEntities().size(), 10u);
+    EXPECT_TRUE(model->getFutureEvents()->empty());
+}
+
+TEST(SimulatorRuntimeTest, CreateSchedulesFiniteZeroIntervalArrivalsAndResetsForNextReplication) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    EntityType entityType(model, "CreateZeroIntervalEntity");
+    CreateProbe create(model, "CreateZeroInterval");
+    CollectorSinkComponentProbe sink(model, "CreateZeroIntervalSink");
+    create.setEntityType(&entityType);
+    create.setReportStatistics(false);
+    create.setEntitiesPerCreation(1);
+    create.setMaxCreations(4);
+    create.setTimeBetweenCreationsExpression("0");
+    create.connectTo(&sink);
+
+    create.InitBetweenReplicationsProbe();
+    DrainFutureEvents(model);
+    EXPECT_EQ(create.getEntitiesCreated(), 4u);
+    EXPECT_EQ(sink.ReceivedEntities().size(), 4u);
+    EXPECT_TRUE(model->getFutureEvents()->empty());
+
+    create.InitBetweenReplicationsProbe();
+    DrainFutureEvents(model);
+    EXPECT_EQ(create.getEntitiesCreated(), 4u);
+    EXPECT_EQ(sink.ReceivedEntities().size(), 8u);
+    EXPECT_TRUE(model->getFutureEvents()->empty());
 }
 
 static std::string JoinTraceErrors(Model* model) {
@@ -1067,6 +1143,10 @@ public:
     void DispatchEventProbe(Entity* entity, unsigned int inputPortNumber = 0) {
         _onDispatchEvent(entity, inputPortNumber);
     }
+
+    void CreateInternalAndAttachedDataProbe() {
+        _createInternalAndAttachedData();
+    }
 };
 
 class UnstoreProbe : public Unstore {
@@ -1087,6 +1167,10 @@ public:
 
     void DispatchEventProbe(Entity* entity, unsigned int inputPortNumber = 0) {
         _onDispatchEvent(entity, inputPortNumber);
+    }
+
+    void CreateInternalAndAttachedDataProbe() {
+        _createInternalAndAttachedData();
     }
 };
 
@@ -1213,6 +1297,10 @@ public:
 
     void DispatchEventProbe(Entity* entity, unsigned int inputPortNumber = 0) {
         _onDispatchEvent(entity, inputPortNumber);
+    }
+
+    void CreateInternalAndAttachedDataProbe() {
+        _createInternalAndAttachedData();
     }
 };
 
@@ -2250,6 +2338,82 @@ TEST(SimulatorRuntimeTest, AttributeInitialValuePropertyUsesMultiLineTextEditorH
 
     ASSERT_NE(initialValueControl, nullptr);
     EXPECT_EQ(initialValueControl->preferredEditorHint(), SimulationControlEditorHint::MultiLineText);
+}
+
+TEST(SimulatorRuntimeTest, InvalidDecideExpressionReferenceDiscoveryIsRecoverable) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    Decide decide(model, "InvalidExpressionDecide");
+    decide.addConditions("unit(0,1) < 0.6");
+    std::string errorMessage;
+    EXPECT_NO_THROW(EXPECT_FALSE(ModelDataDefinition::Check(&decide, errorMessage)));
+    EXPECT_NE(errorMessage.find("unit(0,1)"), std::string::npos);
+    EXPECT_NO_THROW(EXPECT_FALSE(ModelDataDefinition::Check(&decide, errorMessage)));
+}
+
+TEST(SimulatorRuntimeTest, LoadingInvalidDecideExpressionIsRecoverableAndDoesNotPoisonNextLoad) {
+    const std::string invalidPath = "/tmp/genesys_invalid_decide_" + std::to_string(::getpid()) + ".gen";
+    const std::string validPath = "/tmp/genesys_valid_decide_" + std::to_string(::getpid()) + ".gen";
+    ::unlink(invalidPath.c_str());
+    ::unlink(validPath.c_str());
+
+    Simulator sourceSimulator;
+    sourceSimulator.getPluginManager()->autoInsertPlugins();
+    Model* invalidModel = sourceSimulator.getModelManager()->newModel();
+    ASSERT_NE(invalidModel, nullptr);
+    auto* invalidDecide = new Decide(invalidModel, "InvalidPersistedDecide");
+    invalidDecide->addConditions("unit(0,1) < 0.6");
+    ASSERT_TRUE(invalidModel->save(invalidPath));
+
+    Model* validModel = sourceSimulator.getModelManager()->newModel();
+    ASSERT_NE(validModel, nullptr);
+    auto* validDecide = new Decide(validModel, "ValidPersistedDecide");
+    validDecide->addConditions("1 < 2");
+    ASSERT_TRUE(validModel->save(validPath));
+
+    Simulator loadedSimulator;
+    loadedSimulator.getPluginManager()->autoInsertPlugins();
+    Model* loadedInvalid = nullptr;
+    EXPECT_NO_THROW(loadedInvalid = loadedSimulator.getModelManager()->loadModel(invalidPath));
+    ASSERT_NE(loadedInvalid, nullptr);
+    auto* restoredInvalid = dynamic_cast<Decide*>(
+        loadedInvalid->getComponentManager()->find("InvalidPersistedDecide"));
+    ASSERT_NE(restoredInvalid, nullptr);
+    std::string validationErrors;
+    EXPECT_FALSE(ModelDataDefinition::Check(restoredInvalid, validationErrors));
+    EXPECT_NE(validationErrors.find("unit(0,1)"), std::string::npos);
+
+    Model* loadedValid = nullptr;
+    EXPECT_NO_THROW(loadedValid = loadedSimulator.getModelManager()->loadModel(validPath));
+    ASSERT_NE(loadedValid, nullptr);
+    EXPECT_NE(loadedValid->getComponentManager()->find("ValidPersistedDecide"), nullptr);
+    ::unlink(invalidPath.c_str());
+    ::unlink(validPath.c_str());
+}
+
+TEST(SimulatorRuntimeTest, InvalidExpressionReferenceDiscoveryDoesNotThrowForSyntaxOrLexicalErrors) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    Variable variable(model, "VariableA");
+    std::map<std::string, std::list<std::string>*> references;
+    EXPECT_NO_THROW(model->checkReferencesToDataDefinitions("VariableA + 1", &references));
+    ASSERT_TRUE(references.find(Util::TypeOf<Variable>()) != references.end());
+    ASSERT_NE(references[Util::TypeOf<Variable>()], nullptr);
+    EXPECT_EQ(references[Util::TypeOf<Variable>()]->front(), "VariableA");
+    for (auto& entry : references) delete entry.second;
+    references.clear();
+
+    // Distribution syntax is parsed without evaluating or sampling it.
+    EXPECT_NO_THROW(model->checkReferencesToDataDefinitions("unif(0,1)", &references));
+    EXPECT_TRUE(references.empty());
+
+    EXPECT_NO_THROW(model->checkReferencesToDataDefinitions("VariableA + (", &references));
+    for (auto& entry : references) delete entry.second;
+    references.clear();
+    EXPECT_NO_THROW(model->checkReferencesToDataDefinitions("VariableA + @", &references));
+    for (auto& entry : references) delete entry.second;
 }
 
 TEST(SimulatorRuntimeTest, ModelDataDefinitionAccessorsExposeStableStateAndMetadata) {
@@ -3453,11 +3617,11 @@ TEST(SimulatorRuntimeTest, DistanceSaveAndLoadPreservesEntries) {
     EXPECT_FALSE(second->bidirectional);
 }
 
-TEST(SimulatorRuntimeTest, DistancePluginInformationExposesMaterialHandlingCategory) {
+TEST(SimulatorRuntimeTest, DistancePluginInformationExposesTransportationCategory) {
     std::unique_ptr<PluginInformation> info(Distance::GetPluginInformation());
     ASSERT_NE(info, nullptr);
     EXPECT_EQ(info->getPluginTypename(), Util::TypeOf<Distance>());
-    EXPECT_EQ(info->getCategory(), "Transfer");
+    EXPECT_EQ(info->getCategory(), "Arena/Transportation");
 }
 
 TEST(SimulatorRuntimeTest, SegmentCheckFailsForMissingStationsAndNegativeLengths) {
@@ -3529,11 +3693,11 @@ TEST(SimulatorRuntimeTest, SegmentSaveAndLoadPreservesOrderedSteps) {
     EXPECT_DOUBLE_EQ(third->lengthToNext, 0.0);
 }
 
-TEST(SimulatorRuntimeTest, SegmentPluginInformationExposesMaterialHandlingCategory) {
+TEST(SimulatorRuntimeTest, SegmentPluginInformationExposesTransportationCategory) {
     std::unique_ptr<PluginInformation> info(Segment::GetPluginInformation());
     ASSERT_NE(info, nullptr);
     EXPECT_EQ(info->getPluginTypename(), Util::TypeOf<Segment>());
-    EXPECT_EQ(info->getCategory(), "Transfer");
+    EXPECT_EQ(info->getCategory(), "Arena/Transportation");
 }
 
 TEST(SimulatorRuntimeTest, LabelCheckFailsWithoutEnteringComponent) {
@@ -5033,6 +5197,39 @@ TEST(SimulatorRuntimeTest, BufferCheckFailsWhenCapacityIsZero) {
     EXPECT_NE(errorMessage.find("Capacity greater than zero"), std::string::npos);
 }
 
+TEST(SimulatorRuntimeTest, BufferExposesAllSimulationControlsAsProperties) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    BufferProbe buffer(model, "BufferProperties");
+    std::vector<std::string> propertyNames;
+    for (SimulationControl* control : *buffer.getSimulationControls()->list()) {
+        propertyNames.push_back(control->getName());
+    }
+
+    EXPECT_NE(std::find(propertyNames.begin(), propertyNames.end(), "ArrivalOnFullBufferRule"), propertyNames.end());
+    EXPECT_NE(std::find(propertyNames.begin(), propertyNames.end(), "AdvanceOn"), propertyNames.end());
+    EXPECT_NE(std::find(propertyNames.begin(), propertyNames.end(), "Capacity"), propertyNames.end());
+    EXPECT_NE(std::find(propertyNames.begin(), propertyNames.end(), "Queue"), propertyNames.end());
+    EXPECT_NE(std::find(propertyNames.begin(), propertyNames.end(), "Signal"), propertyNames.end());
+}
+
+TEST(SimulatorRuntimeTest, BufferCanRemoveQueueReferenceWithoutDeletingQueue) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    BufferProbe buffer(model, "BufferQueueRemoval");
+    Queue* queue = buffer.getQueue();
+    ASSERT_NE(queue, nullptr);
+
+    buffer.setQueue(nullptr);
+
+    EXPECT_EQ(buffer.getQueue(), nullptr);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Queue>(), queue->getName()), queue);
+}
+
 TEST(SimulatorRuntimeTest, BufferCheckRequiresSignalDataWhenAdvanceOnSignal) {
     Simulator simulator;
     Model* model = simulator.getModelManager()->newModel();
@@ -5048,7 +5245,7 @@ TEST(SimulatorRuntimeTest, BufferCheckRequiresSignalDataWhenAdvanceOnSignal) {
     EXPECT_NE(errorMessage.find("requires a valid SignalData"), std::string::npos);
 }
 
-TEST(SimulatorRuntimeTest, BufferRecheckKeepsInternalVectorSizedToCapacityIdempotently) {
+TEST(SimulatorRuntimeTest, BufferRecheckLeavesAssociatedQueueManagedByQueueLifecycle) {
     Simulator simulator;
     Model* model = simulator.getModelManager()->newModel();
     ASSERT_NE(model, nullptr);
@@ -5056,16 +5253,16 @@ TEST(SimulatorRuntimeTest, BufferRecheckKeepsInternalVectorSizedToCapacityIdempo
     BufferProbe buffer(model, "BufferRecheckResize");
     buffer.setCapacity(4);
     buffer.InitBetweenReplicationsProbe();
-    ASSERT_EQ(buffer.RawBufferProbe()->size(), 4u);
+    ASSERT_EQ(buffer.RawBufferProbe()->size(), 0u);
 
     buffer.setCapacity(2);
     std::string checkError;
     EXPECT_TRUE(buffer.CheckProbe(checkError));
-    EXPECT_EQ(buffer.RawBufferProbe()->size(), 2u);
+    EXPECT_EQ(buffer.RawBufferProbe()->size(), 0u);
 
     std::string secondCheckError;
     EXPECT_TRUE(buffer.CheckProbe(secondCheckError));
-    EXPECT_EQ(buffer.RawBufferProbe()->size(), 2u);
+    EXPECT_EQ(buffer.RawBufferProbe()->size(), 0u);
 }
 
 TEST(SimulatorRuntimeTest, BufferSignalArrivalOccupiesFirstFreePositionInsteadOfLastByDefault) {
@@ -5082,17 +5279,15 @@ TEST(SimulatorRuntimeTest, BufferSignalArrivalOccupiesFirstFreePositionInsteadOf
 
     Entity* existing = model->createEntity("BufferExisting", true);
     Entity* arriving = model->createEntity("BufferArriving", true);
-    buffer.RawBufferProbe()->at(0) = existing;
-    buffer.RawBufferProbe()->at(1) = nullptr;
-    buffer.RawBufferProbe()->at(2) = nullptr;
+    buffer.RawBufferProbe()->insertElement(new Waiting(existing, 0.0, &buffer));
 
     buffer.DispatchEventProbe(arriving);
-    EXPECT_EQ(buffer.RawBufferProbe()->at(0), existing);
-    EXPECT_EQ(buffer.RawBufferProbe()->at(1), arriving);
-    EXPECT_EQ(buffer.RawBufferProbe()->at(2), nullptr);
+    ASSERT_EQ(buffer.RawBufferProbe()->size(), 2u);
+    EXPECT_EQ(buffer.RawBufferProbe()->getAtRank(0)->getEntity(), existing);
+    EXPECT_EQ(buffer.RawBufferProbe()->getAtRank(1)->getEntity(), arriving);
 }
 
-TEST(SimulatorRuntimeTest, BufferNewArrivalsDoesNotForwardNullEntityWhenFirstSlotIsEmpty) {
+TEST(SimulatorRuntimeTest, BufferNewArrivalsStoresIncomingEntityWhenQueueIsEmpty) {
     Simulator simulator;
     Model* model = simulator.getModelManager()->newModel();
     ASSERT_NE(model, nullptr);
@@ -5104,16 +5299,93 @@ TEST(SimulatorRuntimeTest, BufferNewArrivalsDoesNotForwardNullEntityWhenFirstSlo
     buffer.setCapacity(2);
     buffer.InitBetweenReplicationsProbe();
 
-    Entity* retained = model->createEntity("BufferRetained", true);
     Entity* arriving = model->createEntity("BufferIncoming", true);
-    buffer.RawBufferProbe()->at(0) = nullptr;
-    buffer.RawBufferProbe()->at(1) = retained;
 
     buffer.DispatchEventProbe(arriving);
     DrainFutureEvents(model);
     EXPECT_TRUE(sink.ReceivedEntities().empty());
-    EXPECT_EQ(buffer.RawBufferProbe()->at(0), retained);
-    EXPECT_EQ(buffer.RawBufferProbe()->at(1), arriving);
+    ASSERT_EQ(buffer.RawBufferProbe()->size(), 1u);
+    EXPECT_EQ(buffer.RawBufferProbe()->first()->getEntity(), arriving);
+}
+
+TEST(SimulatorRuntimeTest, BufferNewArrivalsRemovesFirstEntityFromAssociatedQueue) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    BufferProbe buffer(model, "BufferQueueAdvance");
+    CollectorSinkComponentProbe sink(model, "BufferQueueAdvanceSink");
+    buffer.connectTo(&sink);
+    buffer.setCapacity(2);
+
+    Entity* first = model->createEntity("BufferQueueFirst", true);
+    Entity* second = model->createEntity("BufferQueueSecond", true);
+    buffer.DispatchEventProbe(first);
+    buffer.DispatchEventProbe(second);
+    DrainFutureEvents(model);
+
+    ASSERT_EQ(sink.ReceivedEntities().size(), 1u);
+    EXPECT_EQ(sink.ReceivedEntities().front(), first);
+    ASSERT_EQ(buffer.RawBufferProbe()->size(), 1u);
+    EXPECT_EQ(buffer.RawBufferProbe()->first()->getEntity(), second);
+}
+
+TEST(SimulatorRuntimeTest, BufferSignalReleasesFirstEntityFromAssociatedQueue) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    SignalData signal(model, "BufferQueueSignal");
+    BufferProbe buffer(model, "BufferQueueSignalMode");
+    CollectorSinkComponentProbe sink(model, "BufferQueueSignalSink");
+    buffer.connectTo(&sink);
+    buffer.setAdvanceOn(Buffer::AdvanceOn::Signal);
+    buffer.setSignal(&signal);
+    buffer.CreateInternalAndAttachedDataProbe();
+
+    Entity* waiting = model->createEntity("BufferQueueWaiting", true);
+    buffer.DispatchEventProbe(waiting);
+    ASSERT_EQ(buffer.RawBufferProbe()->size(), 1u);
+
+    EXPECT_EQ(signal.generateSignal(0.0, 1u), 1u);
+    DrainFutureEvents(model);
+    ASSERT_EQ(sink.ReceivedEntities().size(), 1u);
+    EXPECT_EQ(sink.ReceivedEntities().front(), waiting);
+    EXPECT_EQ(buffer.RawBufferProbe()->size(), 0u);
+}
+
+TEST(SimulatorRuntimeTest, BufferGenRoundTripRestoresAssociatedQueue) {
+    const std::string path = "/tmp/genesys_buffer_queue_roundtrip_" + std::to_string(getpid()) + ".gen";
+    std::remove(path.c_str());
+
+    Simulator sourceSimulator;
+    sourceSimulator.getPluginManager()->autoInsertPlugins();
+    Model* sourceModel = sourceSimulator.getModelManager()->newModel();
+    ASSERT_NE(sourceModel, nullptr);
+
+    auto* queue = new Queue(sourceModel, "BufferPersistedQueue");
+    auto* buffer = new Buffer(sourceModel, "BufferQueueRoundTrip");
+    buffer->setQueue(queue);
+    buffer->setCapacity(3);
+    buffer->setAdvanceOn(Buffer::AdvanceOn::Signal);
+    ASSERT_TRUE(sourceModel->save(path));
+
+    Simulator loadedSimulator;
+    loadedSimulator.getPluginManager()->autoInsertPlugins();
+    Model* loadedModel = loadedSimulator.getModelManager()->loadModel(path);
+    ASSERT_NE(loadedModel, nullptr);
+
+    auto* loadedBuffer = dynamic_cast<Buffer*>(loadedModel->getComponentManager()->find("BufferQueueRoundTrip"));
+    auto* loadedQueue = dynamic_cast<Queue*>(loadedModel->getDataManager()->getDataDefinition(
+        Util::TypeOf<Queue>(), "BufferPersistedQueue"));
+    ASSERT_NE(loadedBuffer, nullptr);
+    ASSERT_NE(loadedQueue, nullptr);
+    EXPECT_EQ(loadedBuffer->getQueue(), loadedQueue);
+    EXPECT_EQ(loadedBuffer->getcapacity(), 3u);
+    EXPECT_EQ(loadedBuffer->getadvanceOn(), Buffer::AdvanceOn::Signal);
+    EXPECT_EQ(loadedModel->getDataManager()->getNumberOfDataDefinitions(Util::TypeOf<Queue>()), 2u);
+
+    std::remove(path.c_str());
 }
 
 TEST(SimulatorRuntimeTest, PickStationCheckFailsWithoutPickableItems) {
@@ -5208,6 +5480,91 @@ TEST(SimulatorRuntimeTest, RouteCheckAcceptsLabelDestinationWithoutStation) {
     std::string errorMessage;
     EXPECT_TRUE(route.CheckProbe(errorMessage)) << errorMessage;
     EXPECT_TRUE(errorMessage.empty());
+}
+
+TEST(SimulatorRuntimeTest, EnterStationReferenceCanBeSelectedAndRemovedThroughSimulationControl) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    Station station(model, "EnterReferenceStation");
+    EnterProbe enter(model, "EnterReference");
+    SimulationControl* stationControl = nullptr;
+    for (SimulationControl* control : *enter.getSimulationControls()->list()) {
+        if (control != nullptr && control->getName() == "Station") {
+            stationControl = control;
+            break;
+        }
+    }
+    ASSERT_NE(stationControl, nullptr);
+    EXPECT_TRUE(stationControl->keepsExistingObjectChoicesWhenSet());
+
+    stationControl->setValue(station.getName());
+    EXPECT_EQ(enter.getStation(), &station);
+    EXPECT_EQ(station.getEnterIntoStationComponent(), &enter);
+
+    EXPECT_NO_THROW(stationControl->setValue("", true));
+    EXPECT_EQ(enter.getStation(), nullptr);
+    EXPECT_EQ(station.getEnterIntoStationComponent(), nullptr);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Station>(), station.getName()), &station);
+}
+
+TEST(SimulatorRuntimeTest, EnterStationReplacementPreservesCardinalityAndSharedRouteReference) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    Station stationA(model, "EnterStationA");
+    Station stationB(model, "EnterStationB");
+    EnterProbe first(model, "FirstEnter");
+    EnterProbe second(model, "SecondEnter");
+    RouteProbe route(model, "RouteSharingStation");
+
+    first.setStation(&stationA);
+    route.setStation(&stationA);
+    EXPECT_EQ(route.getStation(), &stationA);
+    EXPECT_EQ(stationA.getEnterIntoStationComponent(), &first);
+
+    first.setStation(&stationB);
+    EXPECT_EQ(stationA.getEnterIntoStationComponent(), nullptr);
+    EXPECT_EQ(stationB.getEnterIntoStationComponent(), &first);
+    EXPECT_EQ(route.getStation(), &stationA);
+
+    second.setStation(&stationB);
+    EXPECT_EQ(second.getStation(), nullptr);
+    EXPECT_EQ(stationB.getEnterIntoStationComponent(), &first);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Station>(), stationA.getName()), &stationA);
+    EXPECT_EQ(model->getDataManager()->getDataDefinition(Util::TypeOf<Station>(), stationB.getName()), &stationB);
+}
+
+TEST(SimulatorRuntimeTest, TransferComponentsDoNotMaterializeExternalDefinitionsDuringPreparation) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+
+    EnterProbe enter(model, "UnconfiguredEnter");
+    RouteProbe route(model, "UnconfiguredRoute");
+    MoveProbe move(model, "UnconfiguredMove");
+    StoreProbe store(model, "UnconfiguredStore");
+    UnstoreProbe unstore(model, "UnconfiguredUnstore");
+
+    enter.CreateInternalAndAttachedDataProbe();
+    route.CreateInternalAndAttachedDataProbe();
+    move.CreateInternalAndAttachedDataProbe();
+    store.CreateInternalAndAttachedDataProbe();
+    unstore.CreateInternalAndAttachedDataProbe();
+
+    EXPECT_EQ(enter.getStation(), nullptr);
+    EXPECT_EQ(route.getStation(), nullptr);
+    EXPECT_EQ(route.getLabel(), nullptr);
+    EXPECT_EQ(move.getStation(), nullptr);
+    EXPECT_EQ(move.getTransporter(), nullptr);
+    EXPECT_EQ(store.getStorage(), nullptr);
+    EXPECT_EQ(unstore.getStorage(), nullptr);
+    EXPECT_EQ(model->getDataManager()->getDataDefinitionList(Util::TypeOf<Station>())->size(), 0u);
+    EXPECT_EQ(model->getDataManager()->getDataDefinitionList(Util::TypeOf<Transporter>())->size(), 0u);
+    EXPECT_EQ(model->getDataManager()->getDataDefinitionList(Util::TypeOf<Storage>())->size(), 0u);
+    EXPECT_EQ(model->getDataManager()->getDataDefinitionList(Util::TypeOf<LabelDefinition>())->size(), 0u);
 }
 
 TEST(SimulatorRuntimeTest, RouteSaveAndLoadPreservesStationExpression) {
@@ -6506,6 +6863,28 @@ TEST(SimulatorRuntimeTest, AssignmentSetterUpdatesTypeConsistently) {
     EXPECT_EQ(assignment.getTypeDC(), Util::TypeOf<Attribute>());
 }
 
+TEST(SimulatorRuntimeTest, AssignmentBooleanControlAcceptsTextAndNumericValuesWithoutLosingState) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    Assignment assignment(model, "Entity.boolDestination", "1", true);
+    SimulationControl* destinationType = nullptr;
+    for (SimulationControl* control : *assignment.getSimulationControls()->list()) {
+        if (control->getName() == "DestinationIsAttribute") destinationType = control;
+    }
+    ASSERT_NE(destinationType, nullptr);
+    for (const auto& [text, expected] : std::vector<std::pair<std::string, bool>>{
+             {"false", false}, {"true", true}, {"0", false}, {"1", true},
+             {" false ", false}, {" true ", true}}) {
+        destinationType->setValue(text);
+        EXPECT_EQ(assignment.isAttributeNotVariable(), expected);
+        EXPECT_EQ(assignment.getTypeDC(), expected ? Util::TypeOf<Attribute>() : Util::TypeOf<Variable>());
+    }
+    for (const auto& invalid : {"", "maybe", "2", "true trailing"}) {
+        EXPECT_THROW(destinationType->setValue(invalid), std::invalid_argument);
+        EXPECT_TRUE(assignment.isAttributeNotVariable());
+    }
+}
+
 TEST(SimulatorRuntimeTest, AssignmentSaveLoadRoundTripPreservesDestinationExpressionAndType) {
     Assignment source("Entity.attrRoundTrip", "3+4", true);
     source.setAttributeNotVariable(false);
@@ -6569,7 +6948,7 @@ TEST(SimulatorRuntimeTest, AssignListEditorCreationExposesAssignmentChildPropert
 
     EXPECT_NE(std::find(childNames.begin(), childNames.end(), "Destination"), childNames.end());
     EXPECT_NE(std::find(childNames.begin(), childNames.end(), "Expression"), childNames.end());
-    EXPECT_NE(std::find(childNames.begin(), childNames.end(), "AttributeNotVariable"), childNames.end());
+    EXPECT_NE(std::find(childNames.begin(), childNames.end(), "DestinationIsAttribute"), childNames.end());
 }
 
 TEST(SimulatorRuntimeTest, AssignAddAssignmentMaterializesChildPropertiesForSimpleAssignment) {
@@ -6723,7 +7102,7 @@ TEST(SimulatorRuntimeTest, AssignGuiDestinationEditCreatesAndAttachesDestination
     for (SimulationControl* child : *childControls->list()) {
         if (child->getName() == "Destination") {
             destinationControl = child;
-        } else if (child->getName() == "AttributeNotVariable") {
+        } else if (child->getName() == "DestinationIsAttribute") {
             attributeNotVariableControl = child;
         }
     }
@@ -6762,6 +7141,24 @@ TEST(SimulatorRuntimeTest, AssignDispatchWritesIndexedAttributeAndVariableValues
     EXPECT_DOUBLE_EQ(entity->getAttributeValue("Entity.attrIndexedDispatch", ""), 0.0);
     EXPECT_DOUBLE_EQ(variable->getValue("2,3"), 22.0);
     EXPECT_DOUBLE_EQ(variable->getValue(""), 0.0);
+}
+
+TEST(SimulatorRuntimeTest, AssignDiscExpressionWritesValidAttributeAndVariableValues) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    new Attribute(model, "Entity.discAttribute");
+    auto* variable = new Variable(model, "discVariable");
+    AssignProbe assign(model, "AssignDisc");
+    assign.connectTo(new Dispose(model, "AssignDiscSink"));
+    assign.addAssignment(new Assignment("Entity.discAttribute", "DISC(0.6,1,1,2)", true));
+    assign.addAssignment(new Assignment("discVariable", "DISC(1,5)", false));
+    Entity* entity = model->createEntity("AssignDiscEntity", true);
+    ASSERT_NE(entity, nullptr);
+    assign.DispatchEventProbe(entity);
+    const double attribute = entity->getAttributeValue("Entity.discAttribute");
+    EXPECT_TRUE(attribute == 1.0 || attribute == 2.0);
+    EXPECT_DOUBLE_EQ(variable->getValue(), 5.0);
 }
 
 TEST(SimulatorRuntimeTest, CreateCheckFailsForAmbiguousTimeBetweenConfiguration) {
@@ -11995,4 +12392,310 @@ TEST(SimulatorRuntimeTest, CppSerializerEmitsCurrentApiAndPropertySetters) {
     EXPECT_NE(generated.find("Delay_A->connectTo(Dispose_A, 0);"), std::string::npos);
     EXPECT_NE(generated.find("sim->setNumberOfReplications(7);"), std::string::npos);
     EXPECT_NE(generated.find("sim->setReplicationLength(42.000000, Util::TimeUnit::minute);"), std::string::npos);
+}
+
+namespace {
+class ReleaseDispatchProbe : public Release {
+public:
+    using Release::Release;
+    using Release::_onDispatchEvent;
+};
+}
+TEST(SimulatorRuntimeTest, ReleaseExcessQuantityReportsErrorWithoutChangingResource) {
+    Simulator simulator;
+    auto* model = simulator.getModelManager()->newModel();
+    auto* resource = new Resource(model, "OverReleaseResource");
+    ASSERT_TRUE(resource->seize(1));
+    auto* release = new ReleaseDispatchProbe(model, "InvalidRelease");
+    release->addReleaseRequests(new SeizableItem(resource, "2"));
+    auto* entity = model->createEntity("OverReleaseEntity", true);
+    try {
+        release->_onDispatchEvent(entity, 0);
+        FAIL() << "Expected runtime diagnostic";
+    } catch (const std::runtime_error& error) {
+        EXPECT_NE(std::string(error.what()).find("OverReleaseResource"), std::string::npos);
+        EXPECT_NE(std::string(error.what()).find("InvalidRelease"), std::string::npos);
+    }
+    EXPECT_EQ(resource->getNumberBusy(), 1u);
+    EXPECT_TRUE(model->getFutureEvents()->empty());
+}
+
+TEST(SimulatorRuntimeTest, ReleaseValidQuantityStillReleasesAndRoutesEntity) {
+    Simulator simulator;
+    auto* model = simulator.getModelManager()->newModel();
+    auto* resource = new Resource(model, "ValidReleaseResource");
+    ASSERT_TRUE(resource->seize(1));
+    auto* release = new ReleaseDispatchProbe(model, "ValidRelease");
+    release->setReportStatistics(false);
+    auto* sink = new Dispose(model, "ReleaseSink");
+    release->getConnectionManager()->insert(sink);
+    release->addReleaseRequests(new SeizableItem(resource, "1"));
+    auto* entity = model->createEntity("ValidReleaseEntity", true);
+    EXPECT_NO_THROW(release->_onDispatchEvent(entity, 0));
+    EXPECT_EQ(resource->getNumberBusy(), 0u);
+    ASSERT_EQ(model->getFutureEvents()->size(), 1u);
+    EXPECT_EQ(model->getFutureEvents()->front()->getComponent(), sink);
+    EXPECT_EQ(model->getFutureEvents()->front()->getEntity(), entity);
+}
+
+TEST(SimulatorRuntimeTest, SimulationReportsOverReleaseWithoutAbortingProcess) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    auto* model = simulator.getModelManager()->newModel();
+    auto* create = new Create(model, "OverReleaseSource");
+    create->setMaxCreations(1);
+    auto* release = new Release(model, "OverReleaseDuringSimulation");
+    auto* resource = new Resource(model, "UnseizedResource");
+    release->addReleaseRequests(new SeizableItem(resource, "1"));
+    auto* sink = new Dispose(model, "OverReleaseSink");
+    create->getConnectionManager()->insert(release);
+    release->getConnectionManager()->insert(sink);
+    model->getSimulation()->setReplicationLength(1.0, Util::TimeUnit::second);
+    ASSERT_TRUE(model->check());
+    EXPECT_NO_THROW(model->getSimulation()->start());
+    EXPECT_EQ(resource->getNumberBusy(), 0u);
+    bool found = false;
+    for (const auto& message : *model->getTracer()->errorMessages()->list()) {
+        if (message.find("Error executing component") != std::string::npos &&
+            message.find("OverReleaseDuringSimulation") != std::string::npos) found = true;
+    }
+    EXPECT_TRUE(found);
+}
+
+TEST(SimulatorRuntimeTest, SeizePriorityExpressionRoundTripPreservesStringsAndRecoversLegacyNul) {
+    for (const auto& expression : {std::string(), std::string("2 + 3"), std::string(1,'\0'), std::string("2+\0",3)}) {
+        Simulator simulator;
+        simulator.getPluginManager()->autoInsertPlugins();
+        auto* model = simulator.getModelManager()->newModel();
+        auto* resource = new Resource(model,"PriorityResource");
+        auto* queue = new Queue(model,"PriorityQueue");
+        auto* seize = new Seize(model,"PrioritySeize");
+        seize->setLabel("Persisted label");
+        seize->setQueue(queue);
+        seize->addRequest(new SeizableItem(resource));
+        seize->setPriorityExpression(expression);
+        const auto id = seize->getId();
+        const std::string path = "/tmp/genesys-priority-" + std::to_string(getpid()) + ".gen";
+        ASSERT_TRUE(model->save(path));
+        for (int round=0; round<2; ++round) {
+            Simulator restored;
+            restored.getPluginManager()->autoInsertPlugins();
+            ASSERT_NE(restored.getModelManager()->loadModel(path), nullptr);
+            auto* loaded = dynamic_cast<Seize*>(restored.getModelManager()->current()->getComponentManager()->find("PrioritySeize"));
+            ASSERT_NE(loaded,nullptr);
+            EXPECT_EQ(loaded->getId(),id);
+            EXPECT_EQ(loaded->getLabel(),"Persisted label");
+            EXPECT_EQ(loaded->getPriorityExpression(), expression==std::string(1,'\0') ? "" : expression);
+            EXPECT_EQ(loaded->getSeizeRequests()->getAtRank(0)->getResource()->getName(),"PriorityResource");
+            if (expression.size()>1 && expression.find('\0')!=std::string::npos) {
+                std::string errors;
+                EXPECT_FALSE(ModelDataDefinition::Check(loaded,errors));
+                EXPECT_NE(errors.find("NUL"),std::string::npos);
+            }
+            ASSERT_TRUE(restored.getModelManager()->current()->save(path));
+        }
+        std::remove(path.c_str());
+    }
+}
+
+TEST(SimulatorRuntimeTest, ResourceSetSelectionHandlesTiesZeroCapacityAndInvalidRequests) {
+    Simulator simulator;
+    auto* model = simulator.getModelManager()->newModel();
+    auto* a = new Resource(model,"SelectA");
+    auto* b = new Resource(model,"SelectB");
+    auto* set = new Set(model,"SelectionSet");
+    set->addElementSet(a);set->addElementSet(b);
+    SeizableItem request(set,"1",SeizableItem::SelectionRule::LARGESTREMAININGCAPACITY);
+    EXPECT_EQ(selectRequestResource(model,&request,true,"ReleaseTest").resource,a);
+    a->seize(1);
+    EXPECT_EQ(selectRequestResource(model,&request,true,"ReleaseTest").resource,b);
+    b->seize(1);
+    EXPECT_EQ(selectRequestResource(model,&request,true,"ReleaseTest").resource,a);
+    request.setSelectionRule(SeizableItem::SelectionRule::RANDOM);
+    for (int i=0;i<100;++i) EXPECT_LT(selectRequestResource(model,&request,true,"ReleaseTest").index,2u);
+    request.setSelectionRule(SeizableItem::SelectionRule::SPECIFICMEMBER);
+    for (auto index : {"-1","2","0.5","", "1 +"}) {
+        request.setSaveAttribute(index);
+        EXPECT_THROW(selectRequestResource(model,&request,true,"ReleaseTest"),std::runtime_error);
+    }
+    set->getElementSet()->clear();
+    EXPECT_THROW(selectRequestResource(model,&request,true,"ReleaseTest"),std::runtime_error);
+    set->getElementSet()->insert(new Queue(model,"InvalidMember"));
+    EXPECT_THROW(selectRequestResource(model,&request,true,"ReleaseTest"),std::runtime_error);
+}
+
+TEST(SimulatorRuntimeTest, SeizeAcceptsEmptySaveAttributeButReleaseRequiresItForSpecificSetMember) {
+    Simulator simulator;
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    auto* resourceA = new Resource(model, "OptionalSaveResourceA");
+    auto* resourceB = new Resource(model, "OptionalSaveResourceB");
+    auto* set = new Set(model, "OptionalSaveSet");
+    set->addElementSet(resourceA);
+    set->addElementSet(resourceB);
+    auto* queue = new Queue(model, "OptionalSaveQueue");
+    auto* singleResourceSeize = new Seize(model, "OptionalSaveSingleResource");
+    singleResourceSeize->setQueue(queue);
+    singleResourceSeize->addRequest(new SeizableItem(resourceA, "1"));
+    std::string singleResourceErrors;
+    EXPECT_TRUE(ModelDataDefinition::Check(singleResourceSeize, singleResourceErrors)) << singleResourceErrors;
+    auto* seize = new Seize(model, "OptionalSaveSeize");
+    seize->setQueue(queue);
+    auto* request = new SeizableItem(set, "1", SeizableItem::SelectionRule::SPECIFICMEMBER, "", "1");
+    seize->addRequest(request);
+    std::string errors;
+    EXPECT_TRUE(ModelDataDefinition::Check(seize, errors)) << errors;
+    EXPECT_EQ(selectRequestResource(model, request, false, "OptionalSaveSeize").resource, resourceB);
+
+    request->setSelectionRule(SeizableItem::SelectionRule::LARGESTREMAININGCAPACITY);
+    errors.clear();
+    EXPECT_TRUE(ModelDataDefinition::Check(seize, errors)) << errors;
+    request->setIndex("1+");
+    request->setSelectionRule(SeizableItem::SelectionRule::SPECIFICMEMBER);
+    errors.clear();
+    EXPECT_FALSE(ModelDataDefinition::Check(seize, errors));
+    request->setIndex("2");
+    EXPECT_THROW(selectRequestResource(model, request, false, "OptionalSaveSeize"), std::runtime_error);
+
+    auto* release = new Release(model, "OptionalSaveRelease");
+    auto* releaseRequest = new SeizableItem(set, "1", SeizableItem::SelectionRule::SPECIFICMEMBER);
+    release->addReleaseRequests(releaseRequest);
+    errors.clear();
+    EXPECT_FALSE(ModelDataDefinition::Check(release, errors));
+    EXPECT_NE(errors.find("Release.SaveAttribute"), std::string::npos);
+    releaseRequest->setSaveAttribute("Entity.SavedMember");
+    errors.clear();
+    EXPECT_TRUE(ModelDataDefinition::Check(release, errors)) << errors;
+}
+
+TEST(SimulatorRuntimeTest, SeizeDynamicSetSelectionReleasesTheSavedMember) {
+    Simulator simulator;
+    simulator.getPluginManager()->autoInsertPlugins();
+    Model* model = simulator.getModelManager()->newModel();
+    ASSERT_NE(model, nullptr);
+    auto* first = new Resource(model, "DynamicFirst");
+    auto* second = new Resource(model, "DynamicSecond");
+    auto* set = new Set(model, "DynamicResources");
+    set->addElementSet(first);
+    set->addElementSet(second);
+    auto* queue = new Queue(model, "DynamicQueue");
+    auto* create = new Create(model, "DynamicSource");
+    create->setMaxCreations(1);
+    create->setTimeBetweenCreationsExpression("1");
+    auto* seize = new Seize(model, "DynamicSeize");
+    seize->setQueue(queue);
+    seize->addRequest(new SeizableItem(set, "1", SeizableItem::SelectionRule::LARGESTREMAININGCAPACITY,
+                                        "Entity.DynamicMember"));
+    auto* release = new Release(model, "DynamicRelease");
+    release->addReleaseRequests(new SeizableItem(set, "1", SeizableItem::SelectionRule::SPECIFICMEMBER,
+                                                  "Entity.DynamicMember"));
+    auto* dispose = new Dispose(model, "DynamicSink");
+    create->connectTo(seize);
+    seize->connectTo(release);
+    release->connectTo(dispose);
+    model->getSimulation()->setReplicationLength(10.0, Util::TimeUnit::second);
+    ASSERT_TRUE(model->check());
+    model->getSimulation()->start();
+    EXPECT_EQ(first->getNumberBusy(), 0u);
+    EXPECT_EQ(second->getNumberBusy(), 0u);
+    EXPECT_TRUE(model->getFutureEvents()->empty());
+}
+
+TEST(SimulatorRuntimeTest, SetMembersCreatedAfterSetSurviveTwoRoundTrips) {
+    for (bool queues : {false,true}) {
+        Simulator source;source.getPluginManager()->autoInsertPlugins();
+        auto* model=source.getModelManager()->newModel();auto* set=new Set(model,"ForwardSet");
+        for(int i=0;i<4;++i)set->addElementSet(queues?static_cast<ModelDataDefinition*>(new Queue(model,"Member"+std::to_string(i))):static_cast<ModelDataDefinition*>(new Resource(model,"Member"+std::to_string(i))));
+        const std::string file="/tmp/genesys-forward-set-"+std::to_string(getpid())+".gen";
+        ASSERT_TRUE(model->save(file));
+        for(int round=0;round<2;++round){
+            Simulator restored;restored.getPluginManager()->autoInsertPlugins();ASSERT_NE(restored.getModelManager()->loadModel(file),nullptr);
+            auto* loaded=dynamic_cast<Set*>(restored.getModelManager()->current()->getDataManager()->getDataDefinition("Set","ForwardSet"));ASSERT_NE(loaded,nullptr);
+            ASSERT_EQ(loaded->getElementSet()->size(),4u);
+            for(int i=0;i<4;++i)EXPECT_EQ(loaded->getElementSet()->getAtRank(i)->getName(),"Member"+std::to_string(i));
+            ASSERT_TRUE(restored.getModelManager()->current()->save(file));
+        }
+        std::remove(file.c_str());
+    }
+}
+
+TEST(SimulatorRuntimeTest, ReleaseCyclicalAdvancesThroughSetMembersAfterSuccessfulRelease) {
+    Simulator simulator;auto* model=simulator.getModelManager()->newModel();
+    auto* set=new Set(model,"CyclicalResources");
+    for(int i=0;i<3;++i){auto* r=new Resource(model,"Cyclical"+std::to_string(i));r->seize(1);set->addElementSet(r);}
+    auto* release=new ReleaseDispatchProbe(model,"CyclicalRelease");release->setReportStatistics(false);
+    release->getConnectionManager()->insert(new Dispose(model,"Sink"));
+    auto* request=new SeizableItem(set,"1",SeizableItem::SelectionRule::CYCLICAL);release->addReleaseRequests(request);
+    auto* entity=model->createEntity("CyclicalEntity",true);
+    for(unsigned int expected:{1u,2u,0u}){
+        release->_onDispatchEvent(entity,0);
+        EXPECT_EQ(request->getLastMemberSeized(),expected);
+        EXPECT_EQ(dynamic_cast<Resource*>(set->getElementSet()->getAtRank(expected))->getNumberBusy(),0u);
+    }
+}
+
+TEST(SimulatorRuntimeTest, SimulationControlDynamicEnabledDefaultsToEnabled) {
+    std::string value = "initial";
+    SimulationControlString control(
+        [&]() { return value; },
+        [&](std::string next) { value = std::move(next); },
+        "Test", "Element", "Expression");
+
+    EXPECT_TRUE(control.isEnabled());
+    EXPECT_FALSE(control.hasDynamicEnabledCondition());
+}
+
+TEST(SimulatorRuntimeTest, SimulationControlDynamicEnabledIsEvaluatedOnEveryQuery) {
+    std::string value = "initial";
+    bool enabled = false;
+    SimulationControlString control(
+        [&]() { return value; },
+        [&](std::string next) { value = std::move(next); },
+        "Test", "Element", "Expression");
+
+    control.setDynamicEnabled([&]() { return enabled; });
+    EXPECT_TRUE(control.hasDynamicEnabledCondition());
+    EXPECT_FALSE(control.isEnabled());
+
+    enabled = true;
+    EXPECT_TRUE(control.isEnabled());
+
+    control.clearDynamicEnabledCondition();
+    EXPECT_FALSE(control.hasDynamicEnabledCondition());
+    EXPECT_TRUE(control.isEnabled());
+}
+
+TEST(SimulatorRuntimeTest, PropertyIntrospectionReportsDynamicEnabledStateIndependentlyOfReadOnly) {
+    std::string value = "initial";
+    bool enabled = false;
+    SimulationControlString control(
+        [&]() { return value; },
+        [&](std::string next) { value = std::move(next); },
+        "Test", "Element", "Expression");
+    control.setDynamicEnabled([&]() { return enabled; });
+
+    auto descriptor = GenesysPropertyIntrospection::describe(&control);
+    EXPECT_FALSE(descriptor.readOnly);
+    EXPECT_FALSE(descriptor.enabled);
+    EXPECT_TRUE(descriptor.hasDynamicEnabledCondition);
+
+    enabled = true;
+    descriptor = GenesysPropertyIntrospection::describe(&control);
+    EXPECT_FALSE(descriptor.readOnly);
+    EXPECT_TRUE(descriptor.enabled);
+    EXPECT_TRUE(descriptor.hasDynamicEnabledCondition);
+}
+
+TEST(SimulatorRuntimeTest, DynamicEnabledPredicateExceptionsRemainObservable) {
+    std::string value = "initial";
+    SimulationControlString control(
+        [&]() { return value; },
+        [&](std::string next) { value = std::move(next); },
+        "Test", "Element", "Expression");
+    control.setDynamicEnabled([]() -> bool {
+        throw std::runtime_error("dynamic enabled failure");
+    });
+
+    EXPECT_THROW(control.isEnabled(), std::runtime_error);
+    EXPECT_THROW(GenesysPropertyIntrospection::describe(&control), std::runtime_error);
 }
