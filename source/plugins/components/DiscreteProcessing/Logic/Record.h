@@ -15,6 +15,7 @@
 #define RECORD_H
 
 #include "../../../../kernel/simulator/model/ModelComponent.h"
+#include <fstream>
 #include <string>
 
 /*!
@@ -125,6 +126,11 @@ private:
 	std::string _filename = DEFAULT.filename;
 private:
 	const std::string _separator = " ";
+	// Output file kept open for the whole replication; it was reopened for every observation.
+	std::ofstream _file;
+	std::string _openFilename;
+	bool _openOutputFile();
+	void _closeOutputFile();
 	StatisticsCollector* _cstatExpression = nullptr;
 	/* @TODO: Create an internal class to agregate ExpressionStatisticsColelctor, and change Record to got a list of it, so Record can record a set of expressions into a set of files */
 };
