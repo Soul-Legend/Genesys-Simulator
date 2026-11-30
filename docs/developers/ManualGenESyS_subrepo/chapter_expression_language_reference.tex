@@ -195,6 +195,11 @@ The current grammar also exposes simulation and model-dependent helpers:
 These values come from the live simulation or from model data definitions.
 They are not pure arithmetic functions.
 
+Model checking evaluates expressions before the simulation has a current
+event. In that situation there is no current entity: \texttt{ident} evaluates
+to 0, and an attribute assignment only returns the assigned value. During the
+simulation \texttt{ident} returns the id of the entity being processed.
+
 \subsection{Queue, resource, set, variable, and formula references}
 \label{subsec:expression-reference-model-symbols}
 

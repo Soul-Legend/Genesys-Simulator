@@ -50,6 +50,17 @@ including the lines emitted while a replication is running or advancing through
 events. The reports pane is for structured summary text, not for free-form
 debugging.
 
+Component and data-definition traces follow the global trace level. A message
+is shown only when its level is not above the level selected in the GUI or with
+the shell command \texttt{trace level}, unless the element has its own
+\texttt{Trace Level} enabled; that element-specific level then replaces the
+global level for that element. The per-element exception list of
+\texttt{TraceManager} also applies: with the default rule every element is
+traced except those in the list, and after
+\texttt{setTraceSimulationRuleAllAllowed(false)} only the listed elements are
+traced. Before this behavior was fixed, every component message was shown at
+any level, which could produce gigabytes of text in long batch runs.
+
 \begin{figure}[htbp]
 \centering
 % FIGURE-SPEC-BEGIN
@@ -107,6 +118,13 @@ offline result-file analysis, the repository also provides
 \texttt{SimulationResultsDatasetParser} in \texttt{source/tools}, which reads
 text datasets and Genesys \texttt{Record} files for analysis outside the main
 simulation window.
+
+A \texttt{Record} component with a file name opens that file in append mode at
+the start of each replication, writes the dataset header in the first
+replication and a \texttt{\#ReplicationNumber=} line in every replication, and
+keeps the file open while the replication runs. Every value is written on its
+own line and flushed at once, so the file can be read during or right after the
+run.
 
 \begin{figure}[htbp]
 \centering

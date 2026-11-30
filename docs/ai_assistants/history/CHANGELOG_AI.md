@@ -2,7 +2,7 @@
 document_type: history-index
 authority: informative
 owner: project-maintainer
-last_updated: 2026-11-19
+last_updated: 2026-11-30
 status: active
 tracks: 511
 ---
@@ -17,6 +17,7 @@ This is a concise index of material AI-assisted development and governance chang
 
 | Date | Scope | Environment | PR/issue | Merge/checkpoint | Validation/evidence | Remaining boundary |
 |---|---|---|---|---|---|---|
+| 2026-11-30 | Update fork branch `feat/agents-dsm3` with WorkInProgress and fix five runtime/build defects: component traces ignoring the trace level, `IDENT`/attribute assignment crash without a current event, expression-only Variables removed by orphan cleanup, Record reopening its file per observation, GUI-only build missing `genesys_worker_core` | local (WSL GCC 15, Qt 6.10) | fork branch, no PR yet | merge `48fc9ee1e`; fixes `b38f9926a`, `7ea296da2`, `46465e1f5`, `e99c78870`, `60de7d543` | tests-unit 2,128/2,151 and kernel-unit 2,140/2,164 passed, failures identical to the post-merge environmental baseline; new regression tests 5/5; four reproduction models pass; GUI-only build links; manual rebuilt (400 pages); evidence `history/evidence/2026/11/2026-11-30_agents_dsm3_runtime_defects.md` | not pushed or reviewed; hosted CI not run; 23 environment-dependent test failures and two Qt 6.10 GUI test compile failures unchanged; open problems listed in the evidence |
 | 2026-11-19 | Restore Property Editor selection after removing a Queue from a Set | local C++23/Qt6 offscreen + ASan/UBSan | direct maintainer report | `WorkInProgress` direct commit | MainWindow regression red/green; related Qt 28/28, ASan/UBSan 2/2, unit 2,203 active, GUI build and [evidence](evidence/2026/11/2026-11-19_gui_set_queue_selection_recovery.md) | Exact saved classroom model and human desktop interaction not exercised |
 | 2026-11-19 | Stabilize GUI save/close/switch, deferred Property Editor lifetime and classroom model round-trips | local C++23/Qt6 + Xvfb | direct maintainer authorization | `WorkInProgress` direct commits | Qt 13/13, ASan/UBSan 2/2, unit 2,202 active, kernel 2,213 active, smoke 3/3, GUI build, 400-page manual and [evidence](evidence/2026/11/2026-11-19_gui_classroom_stabilization.md) | Human desktop drag/drop and deletion of a referenced Resource remain unexercised; classroom release readiness not established |
 | 2026-11-19 | Resolve GUI-001 through GUI-005: model-check recovery, Variable property editing, generic expression builder, Set reference removal and deferred hidden text-view serialization | local C++23/Qt6 + GitHub Actions | [PR #590](https://github.com/rlcancian/Genesys-Simulator/pull/590) | merge commit `09967000173c61337a0515ea7e33aa875e258d6c`; source head `39abc33c77945a897bfc97cf5db7b2fad363729b` | Post-merge `WorkInProgress`: unit 2,189 passed/0 failed, kernel 2,200 passed/0 failed, smoke 3/3; GUI package built and manual PDF validated; see [evidence](../history/evidence/2026/11/2026-11-19_gui_property_editor_and_model_validation.md) | Six final hosted reruns were cancelled before completion; Save/Save As dialogs were not manually exercised |

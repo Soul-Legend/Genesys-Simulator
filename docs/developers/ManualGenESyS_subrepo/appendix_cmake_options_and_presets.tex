@@ -46,6 +46,13 @@ documented in the build chapter and the current target matrix. \index{CMake}
 \end{tabular}
 \end{table}
 
+The main GUI links the worker library \texttt{genesys\_worker\_core} and the
+tools libraries. Enabling \texttt{GENESYS\_BUILD\_GUI\_APPLICATION} therefore
+also configures those libraries, even when
+\texttt{GENESYS\_BUILD\_WORKER\_APPLICATION} and \texttt{GENESYS\_BUILD\_TOOLS}
+are off; the worker executable itself is built only when
+\texttt{GENESYS\_BUILD\_WORKER\_APPLICATION} is on.
+
 The manual still treats the named preset inventory as debug-oriented. The
 current chapter set does not claim a separate release-oriented CMake preset
 unless a later validated chapter says otherwise.
