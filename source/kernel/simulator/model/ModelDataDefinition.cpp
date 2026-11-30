@@ -584,18 +584,21 @@ void ModelDataDefinition::traceReport(const std::string& text, TraceManager::Lev
 		_parentModel->getTracer()->traceReport(text, level);
 }
 
+// An enabled element-specific level was already checked above and overrides the global level.
+// Without one, the TraceManager must apply the global level and the per-object exception rules;
+// forcing showAnyway here printed every L8/L9 component trace regardless of the configured level.
 void ModelDataDefinition::traceSimulation(void* thisobject, double time, Entity* entity, ModelComponent* component,
                                           const std::string& text, TraceManager::Level level) {
 	if (_checkSpecificTraceLevel(level))
-		_parentModel->getTracer()->traceSimulation(thisobject, time, entity, component, text, level, true);
+		_parentModel->getTracer()->traceSimulation(thisobject, time, entity, component, text, level, _traceLevelSpecificEnabled);
 }
 
 void ModelDataDefinition::traceSimulation(void* thisobject, const std::string& text, TraceManager::Level level) {
 	if (_checkSpecificTraceLevel(level))
-		_parentModel->getTracer()->traceSimulation(thisobject, text, level, true);
+		_parentModel->getTracer()->traceSimulation(thisobject, text, level, _traceLevelSpecificEnabled);
 }
 
 void ModelDataDefinition::traceSimulation(void* thisobject, TraceManager::Level level, const std::string& text) {
 	if (_checkSpecificTraceLevel(level))
-		_parentModel->getTracer()->traceSimulation(thisobject, text, level, true);
+		_parentModel->getTracer()->traceSimulation(thisobject, text, level, _traceLevelSpecificEnabled);
 }
