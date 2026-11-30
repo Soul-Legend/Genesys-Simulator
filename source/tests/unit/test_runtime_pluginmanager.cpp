@@ -2545,6 +2545,8 @@ TEST(RuntimePluginManagerClassTest, BacteriaColonyEmitsFirstChannelCoefficientMi
     ASSERT_NE(colony, nullptr);
     ASSERT_NE(model->getTracer(), nullptr);
     model->getTracer()->setTraceLevel(TraceManager::Level::L9_mostDetailed);
+    // Trace only the colony: with "all allowed" disabled, the exception list is a whitelist.
+    model->getTracer()->setTraceSimulationRuleAllAllowed(false);
     model->getTracer()->addTraceSimulationExceptionRuleModelData(colony);
     model->getTracer()->addTraceSimulationHandler(&CaptureTraceSimulationEvent);
     g_capturedTraceMessages.clear();
