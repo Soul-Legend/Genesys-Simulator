@@ -262,3 +262,34 @@ result has 400 pages and no undefined references; it was copied to
 `docs/ManualGenESyS.pdf`, as `make.sh` does. `latexmk` itself could not run
 because MiKTeX's `latexmk` needs Perl, which is not installed. The new text was
 checked in the PDF with `pdftotext`.
+
+## 13. Application to `feat/agents-dsm4` (2026-12-02)
+
+`feat/agents-dsm4` (fork Vitor-Calegari/Genesys-Simulator, tip `3368b9566`) is a
+separate rewrite of the agent work. It already contains `origin/WorkInProgress`
+up to `598033b77`, which was still the WorkInProgress tip on 2026-12-02, so no
+merge was needed. The branch does not change any file touched by the fixes;
+in particular the parser grammar is unchanged, so the regenerated
+`GenesysParser.cpp` still matches it. The five fixes and the documentation
+commit `f77405f40` were cherry-picked without conflicts:
+
+| Commit on `feat/agents-dsm4` | Fix |
+|---|---|
+| `618e3fd72` | D1, trace level |
+| `e5f60b572` | D2, `IDENT` without a current event |
+| `a21aec5cc` | D3, expression-only data definitions |
+| `1084c5102` | D4, Record output file |
+| `3841d0067` | D5, GUI-only build |
+
+Validation on this branch (fresh WSL copy, same environment as Section 2):
+
+- `tests-unit`: 2,132 of 2,155 passed; the 23 failures are exactly the
+  environmental set of Section 9. The two Qt 6.10 GUI test units still do not
+  compile.
+- `ctest -L abm` (agent tests of this branch): 31/31 passed.
+- `genesys_test_model_runtime_regressions`: 5/5 passed.
+- `tests-kernel-unit`: 2,143 of 2,167 passed; the same 23 plus the
+  `genesys_test_gui_gmdd_layout_NOT_BUILT` placeholder.
+- Release `genesys_shell`: the four reproduction models pass the check and
+  finish; `g8_trace.gen` prints 235 lines.
+- Not run: `tests-smoke`, sanitizers, hosted CI, the GUI with a display.

@@ -2,7 +2,7 @@
 document_type: history-index
 authority: informative
 owner: project-maintainer
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 status: active
 tracks: 511
 ---
@@ -17,6 +17,7 @@ This is a concise index of material AI-assisted development and governance chang
 
 | Date | Scope | Environment | PR/issue | Merge/checkpoint | Validation/evidence | Remaining boundary |
 |---|---|---|---|---|---|---|
+| 2026-12-02 | Apply the five runtime/build defect fixes and their documentation to fork branch `feat/agents-dsm4` (already up to date with WorkInProgress `598033b77`) | local (WSL GCC 15, Qt 6.10) | fork branch, no PR yet | fixes `618e3fd72`, `e5f60b572`, `a21aec5cc`, `1084c5102`, `3841d0067`; docs `f77405f40` | tests-unit 2,132/2,155 and kernel-unit 2,143/2,167 passed, failures identical to the environmental baseline; agent tests 31/31; regression tests 5/5; four reproduction models pass; evidence `history/evidence/2026/11/2026-11-30_agents_dsm3_runtime_defects.md` section 13 | hosted CI not run; same environmental limits as the 2026-11-30 entry |
 | 2026-11-30 | Update fork branch `feat/agents-dsm3` with WorkInProgress and fix five runtime/build defects: component traces ignoring the trace level, `IDENT`/attribute assignment crash without a current event, expression-only Variables removed by orphan cleanup, Record reopening its file per observation, GUI-only build missing `genesys_worker_core` | local (WSL GCC 15, Qt 6.10) | fork branch, no PR yet | merge `48fc9ee1e`; fixes `b38f9926a`, `7ea296da2`, `46465e1f5`, `e99c78870`, `60de7d543` | tests-unit 2,128/2,151 and kernel-unit 2,140/2,164 passed, failures identical to the post-merge environmental baseline; new regression tests 5/5; four reproduction models pass; GUI-only build links; manual rebuilt (400 pages); evidence `history/evidence/2026/11/2026-11-30_agents_dsm3_runtime_defects.md` | not pushed or reviewed; hosted CI not run; 23 environment-dependent test failures and two Qt 6.10 GUI test compile failures unchanged; open problems listed in the evidence |
 | 2026-11-19 | Restore Property Editor selection after removing a Queue from a Set | local C++23/Qt6 offscreen + ASan/UBSan | direct maintainer report | `WorkInProgress` direct commit | MainWindow regression red/green; related Qt 28/28, ASan/UBSan 2/2, unit 2,203 active, GUI build and [evidence](evidence/2026/11/2026-11-19_gui_set_queue_selection_recovery.md) | Exact saved classroom model and human desktop interaction not exercised |
 | 2026-11-19 | Stabilize GUI save/close/switch, deferred Property Editor lifetime and classroom model round-trips | local C++23/Qt6 + Xvfb | direct maintainer authorization | `WorkInProgress` direct commits | Qt 13/13, ASan/UBSan 2/2, unit 2,202 active, kernel 2,213 active, smoke 3/3, GUI build, 400-page manual and [evidence](evidence/2026/11/2026-11-19_gui_classroom_stabilization.md) | Human desktop drag/drop and deletion of a referenced Resource remain unexercised; classroom release readiness not established |
